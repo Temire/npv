@@ -1,0 +1,1 @@
+ALTER TABLE users ADD gender VARCHAR(5) NULL AFTER  last_name

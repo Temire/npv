@@ -1,0 +1,82 @@
+spring:
+  application:
+   name: npv-management-service
+  datasource:
+    url: jdbc:mysql://localhost:3306/npv_management_service
+    username: npv
+    password: $npv$2024
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+springdoc:
+  version: '@springdoc.version@'
+  swagger-ui:
+    oauth:
+      clientId:
+      clientSecret: secret
+      use-basic-authentication-with-access-code-grant: false
+    persist-authorization: true
+    display-request-duration: true
+  oAuthFlow:
+    tokenUrl:
+    tokenRequestParameters:
+      grant_type: client_credentials
+  default-produces-media-type: application/json
+
+  jmx:
+    enabled: true
+management:
+  endpoints:
+    web:
+      exposure:
+        include:
+          - refresh
+          - health
+          - info
+          - busrefresh
+          - busenv
+  endpoint:
+    health:
+      show-details: always
+  info:
+    git:
+      enabled: true
+resilience4j:
+  retry:
+    configs:
+      default:
+        maxAttempts: 3
+        enableExponentialBackoff: true # wait-duration * (exponential-backoff-multiplier ^ (retry iteration count))
+        exponentialBackoffMultiplier: 2
+        waitDuration: 3s
+        #        exponential-max-wait-duration:
+        retryExceptions:
+          - reactor.netty.http.client.PrematureCloseException
+          - org.springframework.web.reactive.function.client.WebClientRequestException
+          - org.springframework.web.client.HttpServerErrorException
+          - java.io.IOException
+          - java.net.SocketException
+          - java.net.ConnectException
+
+server:
+  port: 8594
+
+auth-service:
+  url: http://localhost:8590
+payment:
+  base-url: https://api.paystack.co
+  api-key: sk_test_ffea64dba91324ac1eddf79562374b5f55946f69
+  search:
+    # Configure the search report price in kobo (Paystack's NGN minor unit).
+    amount-kobo: ${PAYMENT_SEARCH_AMOUNT_KOBO:0}
+
+security:
+  jwt:
+    secret-key: 3cfa76ef14937c1c0ea519f8fc057a80fcd04a7420f8e8bcd0a7567c272e007b
+    expiration-time: 86400000  # 24h in milliseconds
+
+app:
+  resourceid: management-service
+  permitted-paths: "/favicon.ico,/v3/api-docs/**,/swagger-ui/index.html,/swagger-ui.html"

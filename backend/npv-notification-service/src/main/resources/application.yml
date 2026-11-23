@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: npv-notification-service
+
+  mail:
+    host: mail.pario.ng
+    port: 465
+    username: notification@pario.ng
+    password: iremise030689$
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
+server:
+  port: 8596
+
+security:
+  jwt:
+    secret-key: 3cfa76ef14937c1c0ea519f8fc057a80fcd04a7420f8e8bcd0a7567c272e007b
+    expiration-time: 86400000  # 24h in milliseconds
+
+app:
+  resourceid: notification-service
+  permitted-paths: "/favicon.ico,/v3/api-docs/**,/swagger-ui/index.html,/swagger-ui.html"

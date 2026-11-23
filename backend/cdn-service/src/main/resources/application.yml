@@ -1,0 +1,11 @@
+app:
+  cdn:
+    dir: /home/pario/cdn/
+    link-signing-secret: ${CDN_LINK_SIGNING_SECRET:}
+
+server:
+  port: 8900
+  compression:
+    enabled: true
+    mime-types: mage/jpeg,image/png,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document
+    min-response-size: 1024

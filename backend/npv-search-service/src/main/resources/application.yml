@@ -1,0 +1,35 @@
+spring:
+  application:
+    name: npv-search-service
+
+  datasource:
+    url: jdbc:mysql://localhost:3306/npv_search_service
+    username: npv
+    password: $npv$2024
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.MySQLDialect
+
+server:
+  port: 8595
+
+security:
+  jwt:
+    secret-key: 3cfa76ef14937c1c0ea519f8fc057a80fcd04a7420f8e8bcd0a7567c272e007b
+    expiration-time: 86400000  # 24h in milliseconds
+
+app:
+  resourceid: search-service
+  permitted-paths: "/favicon.ico,/v3/api-docs/**,/swagger-ui/index.html,/swagger-ui.html"
+
+es:
+  host: localhost
+  port: 9200

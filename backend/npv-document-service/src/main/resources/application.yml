@@ -1,0 +1,66 @@
+spring:
+  application:
+    name: npv-document-service
+  datasource:
+    url: jdbc:mysql://localhost:3306/npv_document_service
+    username: npv
+    password: $npv$2024
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+server:
+  port: 8593
+
+security:
+  jwt:
+    secret-key: 3cfa76ef14937c1c0ea519f8fc057a80fcd04a7420f8e8bcd0a7567c272e007b
+    expiration-time: 86400000  # 24h in milliseconds
+
+app:
+  resourceid: document-service
+  permitted-paths: "/favicon.ico,/v3/api-docs/**,/swagger-ui/index.html,/swagger-ui.html"
+
+user-service:
+  url: http://localhost:8592
+
+notification-service:
+  url: http://localhost:8596
+
+email:
+  templates:
+    approved:
+      subject: "Property Upload Update!"
+      body: |
+        <html>
+          <body>
+            <p>Congratulations, your document upload for the property: %s has been approved</p>
+        
+            <p>Kindly log in to your dashboard to see more information on this</p>
+            <p>Best regards,<br>Nigeria Property Vault Team</p>
+          </body>
+        </html>
+    resubmission:
+      subject: "Property Upload Update!"
+      body: |
+        <html>
+          <body>
+            <p>Your document upload for the property: %s has been sent back for resubmission for the follow in reason: </p>
+            <p>%s</p>
+            <p>Kindly log in to your dashboard to see mre information on this</p>
+            <p>Best regards,<br>Nigeria Property Vault Team</p>
+          </body>
+        </html>
+    rejection:
+      subject: "Property Upload Update!"
+      body: |
+        <html>
+          <body>
+            <p>Your document upload for the property: %s has been rejected for the following reason: </p>
+            <p>%s</p>
+            <p>Kndly make the necessary adjustmens and resubmit a new upload for this property.</p>
+            <p>Best regards,<br>Nigeria Property Vault Team</p>
+          </body>
+        </html>
