@@ -63,7 +63,7 @@ export const NpvTabs = ({
 
 type INpvTabs = {
   value: string | null;
-  handleChange: any;
+  handleChange: (event: React.SyntheticEvent, value: string) => void;
   label: string;
   children: ReactNode;
   centered?: boolean;

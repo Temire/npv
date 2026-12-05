@@ -41,7 +41,7 @@ export const NpvDialog: React.FC<Props> = ({
       {...dialogProps}
       //   TransitionComponent={Transition}
     >
-      <div className="p-14 bg-white overflow-y">
+      <div className="npv-admin-template template-dialog">
         <div className="mb-4">
           <div className="flex justify-between items-center mb-1">
             <h5 className="text-py_black-950 text-[1.25rem] font-semibold">

@@ -3,38 +3,70 @@ import * as React from "react";
 import * as Yup from "yup";
 import { NpvInput } from "../../../components";
 import { Button } from "@mui/material";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { FaChevronLeft } from "react-icons/fa6";
-import { LOGIN_PAGE_URL } from "../../../utils/routes.url";
+import { useMutation } from "@tanstack/react-query";
+import { resetForgottenPassword } from "../../../services/recovery";
+import { errorMessage } from "../../../utils/error-message";
+import { FORGOT_PASSWORD_URL, LOGIN_PAGE_URL } from "../../../utils/routes.url";
 
 const validationSchema = Yup.object().shape({
-  password: Yup.string().required("Password is required"),
-  confirmPassword: Yup.string().required("Password is required")
+  password: Yup.string()
+    .required("Password is required")
+    .min(8, "Use at least 8 characters")
+    .max(72, "Use at most 72 characters"),
+  confirmPassword: Yup.string()
+    .required("Confirm your new password")
+    .oneOf([Yup.ref("password")], "Passwords must match")
 });
+
+interface ResetState {
+  email?: string;
+  challengeId?: string;
+  resetToken?: string;
+}
 
 const SetNewPassword = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const state = (location.state ?? {}) as ResetState;
 
   const [initialValues] = React.useState({ password: "", confirmPassword: "" });
+  const mutation = useMutation({ mutationFn: resetForgottenPassword });
 
   const goBack = () => {
     navigate(LOGIN_PAGE_URL);
   };
+
+  // The password can only be set with proof that the emailed code was verified.
+  if (!state.challengeId || !state.resetToken) {
+    return <Navigate to={FORGOT_PASSWORD_URL} replace />;
+  }
+
+  const { challengeId, resetToken } = state;
+
   return (
     <section className="w-full h-[45vh] flex items-center justify-center">
       <div className="w-full max-w-[512px]">
         <Formik
           initialValues={initialValues}
           validationSchema={validationSchema}
-          onSubmit={async (values: any) => {
-            console.log(values);
+          onSubmit={async (values) => {
+            try {
+              await mutation.mutateAsync({
+                challengeId,
+                resetToken,
+                newPassword: values.password
+              });
+              navigate(LOGIN_PAGE_URL, {
+                replace: true,
+                state: { passwordReset: true }
+              });
+            } catch {
+              /* Message rendered from the mutation state below. */
+            }
           }}>
-          {({
-            handleBlur,
-            handleSubmit,
-            handleChange,
-            values: { password, confirmPassword }
-          }) => (
+          {({ handleSubmit, isSubmitting }) => (
             <form onSubmit={handleSubmit}>
               <Button
                 variant="text"
@@ -49,36 +81,41 @@ const SetNewPassword = () => {
                 Set a password
               </h2>
               <p className="font-normal text-[#313131] text-[12px] lg:text-[16px] mb-6">
-                Your previous password has been reseted. Please set a new
-                password for your account.
+                Your code has been verified. Please set a new password for your
+                account.
               </p>
               <div className="flex flex-col gap-4">
                 <NpvInput
                   fullWidth
                   label="Password"
-                  type="text"
+                  type="password"
                   name="password"
+                  autoComplete="new-password"
                   placeholder="Enter password"
-                  value={password}
-                  onChange={handleChange}
-                  onBlur={handleBlur}
                 />
                 <NpvInput
                   fullWidth
                   label="Confirm password"
-                  type="text"
+                  type="password"
                   name="confirmPassword"
+                  autoComplete="new-password"
                   placeholder="Enter password"
-                  value={confirmPassword}
-                  onChange={handleChange}
-                  onBlur={handleBlur}
                 />
               </div>
+              {mutation.isError && (
+                <p role="alert" className="text-[#D32F2F] text-[12px] mt-2">
+                  {errorMessage(
+                    mutation.error,
+                    "We could not set your password. Request a new code and try again."
+                  )}
+                </p>
+              )}
 
               <Button
                 className="!text-[#F3F3F3] !normal-case !text-[16px] !font-semibold !font-montserrat !w-full !rounded-[12px] !bg-npv_purple !py-4 !mb-10 !mt-6"
-                type="submit">
-                Set password
+                type="submit"
+                disabled={isSubmitting}>
+                {isSubmitting ? "Saving…" : "Set password"}
               </Button>
             </form>
           )}

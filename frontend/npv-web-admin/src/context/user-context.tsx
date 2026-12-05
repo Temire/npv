@@ -41,6 +41,8 @@ const UserContext = React.createContext<{
   retryProfile: () => {}
 });
 
+// Context hooks intentionally share the provider module; edits may require a full refresh.
+// eslint-disable-next-line react-refresh/only-export-components
 export const useUser = () => React.useContext(UserContext);
 
 export const UserContextProvider: React.FC<{ children: React.ReactNode }> = ({
@@ -48,7 +50,7 @@ export const UserContextProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const [user, setUser] = React.useState<User | null>(null);
   const [token, setToken] = React.useState<Token | null>(null);
-  const { userEmail } = useAuth();
+  const { userEmail, roles } = useAuth();
 
   /*
    * Get user
@@ -75,7 +77,7 @@ export const UserContextProvider: React.FC<{ children: React.ReactNode }> = ({
   }, [user_data]);
 
   return (
-    <UserContext.Provider value={{ user, setUser, token, setToken, profileLoading, profileError, retryProfile }}>
+    <UserContext.Provider value={{ user: userEmail && (user_data ?? user) ? { ...(user_data ?? user), role: Object.values(Roles).find(role => roles.includes(role)) } : null, setUser, token, setToken, profileLoading, profileError, retryProfile }}>
       {children}
     </UserContext.Provider>
   );

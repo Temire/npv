@@ -1,0 +1,52 @@
+spring:
+  application:
+    name: npv-search-service
+
+  datasource:
+    url: jdbc:mysql://localhost:3306/npv_search_service
+    username: npv
+    password: ${NPV_DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.MySQLDialect
+
+server:
+  port: 8595
+
+security:
+  jwt:
+    secret-key: ${NPV_JWT_SECRET}
+    expiration-time: 86400000  # 24h in milliseconds
+
+app:
+  resourceid: search-service
+  permitted-paths: "/favicon.ico,/v3/api-docs/**,/swagger-ui/index.html,/swagger-ui.html"
+
+es:
+  host: localhost
+  port: 9200
+
+# Entitlements live with the money, in the management service: this service spends them
+# there rather than deciding on its own that a search is paid for.
+management-service:
+  base-url: ${MANAGEMENT_SERVICE_URL:http://localhost:8594}
+
+search:
+  paid:
+    # Only used if the management service reports no cap of its own; the paid-for cap
+    # stamped on the plan or purchase always wins.
+    result-cap: ${PAID_SEARCH_RESULT_CAP:10}
+  index:
+    # The document service presents this token when it maintains the index on behalf of a
+    # property owner (consent withdrawn, property deleted), where no admin is involved.
+    # Set NPV_INDEX_TOKEN in both services before deploy; the value below is a local default
+    # only, and an empty value disables token access entirely.
+    service-token: ${NPV_INDEX_TOKEN}

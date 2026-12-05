@@ -1,3 +1,4 @@
+import { AxiosError } from "axios";
 import { Formik } from "formik";
 import * as React from "react";
 import * as Yup from "yup";
@@ -77,7 +78,7 @@ export const SignUp = () => {
     if (isLoggedIn) {
       navigate(DASHBOARD_URL);
     }
-  }, [isLoggedIn]);
+  }, [isLoggedIn, navigate]);
 
   const onCreateAdmin = useMutation({
     mutationKey: ["userRegistrationStep1"],
@@ -90,23 +91,19 @@ export const SignUp = () => {
        * -> Check the response for the next registration step and redirect accordingly
        */
 
-      console.log(data);
-
       toast.success("Registration Successful; You can now login.");
 
       localStorage.setItem("S1_d", data);
       setUser({ ...user, id: data?.userId });
       navigate(LOGIN_PAGE_URL);
     },
-    onError(error: any) {
-      console.log(error);
-      toast.error(error?.response?.data?.responseMessage);
+    onError(error: AxiosError<{ responseMessage: string }>) {
+      toast.error(error?.response?.data?.responseMessage ?? "Request failed. Please try again.");
     }
   });
 
   const handleRegisterUser = (values: IUserIdentityDetails) => {
     onCreateAdmin.mutate(values);
-    console.log(values);
   };
 
   const togglePassword = (name: keyof PasswordVisibility) => {
@@ -228,7 +225,7 @@ export const SignUp = () => {
                           name="phone"
                           placeholder="+234-812-3456-789"
                           value={phone}
-                          onChange={(e: any) => {
+                          onChange={(e) => {
                             const { value } = e.target;
                             const formattedValue = value.replace(/\D/g, "");
                             const newValue = formattedValue.startsWith("234")

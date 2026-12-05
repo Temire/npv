@@ -16,11 +16,14 @@ import MuiPagination from "@mui/material/Pagination";
 
 import * as React from "react";
 import { TableBox } from "./table.style";
+import { narrowColumnsForMobile } from "./mobile-columns";
 import {
   Box,
   LinearProgress,
   // Pagination,
-  TablePaginationProps
+  TablePaginationProps,
+  useMediaQuery,
+  useTheme
 } from "@mui/material";
 
 interface Props extends DataGridProps {
@@ -32,6 +35,15 @@ interface Props extends DataGridProps {
   setPageNumber?: any;
   setPageSize?: any;
   autoRowHeight: boolean;
+  /**
+   * Fields kept on narrow viewports. The desktop column set is wider than a phone
+   * screen, which pushed the row actions off the right edge behind a horizontal
+   * scroll. Below the `sm` breakpoint only these fields render, so the action
+   * control stays reachable without scrolling sideways.
+   *
+   * Defaults to the first column plus `action` when that field exists.
+   */
+  mobileFields?: string[];
 }
 
 // const CustomPagination = () => {
@@ -57,7 +69,7 @@ function Pagination({
   const apiRef = useGridApiContext();
   const pageCount = useGridSelector(apiRef, gridPageCountSelector);
 
-  console.log(page);
+
 
   return (
     <MuiPagination
@@ -87,11 +99,20 @@ export const NpvTable: React.FC<Props> = ({
   hideFooterPagination = false,
   loading,
   autoRowHeight = false,
+  mobileFields,
   ...props
 }) => {
+  const theme = useTheme();
+  const isNarrow = useMediaQuery(theme.breakpoints.down("sm"));
+  const displayColumns = React.useMemo(
+    () => (isNarrow ? narrowColumnsForMobile(columns, mobileFields) : columns),
+    [columns, isNarrow, mobileFields]
+  );
+
   const handlePageChange = (model: GridPaginationModel) => {
     if (model.pageSize !== pageSize) {
       setPageSize(model.pageSize);
+      setPageNumber(1);
     } else {
       setPageNumber(model.page + 1);
     }
@@ -105,9 +126,12 @@ export const NpvTable: React.FC<Props> = ({
             loadingOverlay: LinearProgress as GridSlots["loadingOverlay"],
             pagination: CustomPagination
           }}
+          autoHeight={height === "auto"}
+          disableColumnFilter
+          disableColumnSorting
           loading={loading}
           rows={rows}
-          columns={columns}
+          columns={displayColumns}
           rowCount={props.rowCount}
           pagination
           paginationMode="server"

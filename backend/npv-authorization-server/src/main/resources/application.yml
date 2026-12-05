@@ -1,0 +1,31 @@
+server:
+  port: 8590
+
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/npv_authorization_server?serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false
+    username: npv
+    password: ${NPV_DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+security:
+  jwt:
+    secret-key: ${NPV_JWT_SECRET}
+    # Access-token lifetime, not session lifetime. Kept short so a leaked token is
+    # useful only briefly; a client in use renews before it runs out.
+    expiration-time: 900000  # 15m in milliseconds
+  session:
+    # Inactivity ends an ordinary session. Longer than the access lifetime, so a
+    # renewal after a pause still proves the session is being used.
+    idle-timeout: 1800000  # 30m in milliseconds
+    # An ordinary session ends here however active it is.
+    absolute-timeout: 43200000  # 12h in milliseconds
+    # The only way to stay signed in longer: the user asked this device to stay
+    # signed in. No inactivity limit applies, and this cap is not renewable.
+    remembered-timeout: 2592000000  # 30d in milliseconds
+  user-resourceids: "file-service,user-service,document-service,auth-service,search-service,management-service,notification-service"
+  client-resourceids: "file-service,user-service,document-service,auth-service,search-service,management-service,notification-service"
+

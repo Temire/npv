@@ -1,0 +1,2 @@
+﻿import { ReactNode } from "react";
+export const PageTitle = ({ title, subtitle, children }: {title:string; subtitle?:string; children?:ReactNode}) => <section className="page-head"><div><span className="eyebrow">{title === "Settings" ? "Settings" : "Workspace"}</span><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>{children || <span className="secure-pill">● Secure workspace</span>}</section>;

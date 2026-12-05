@@ -14,8 +14,8 @@ interface CustomInputProps extends StandardTextFieldProps {
   isMultiline?: boolean;
   mRow?: number;
   isLabelAtTop?: boolean;
-  icon?: any;
-  endAdornment?: any;
+  icon?: React.ReactNode;
+  endAdornment?: React.ReactNode;
 }
 
 export const NpvInput: React.FC<CustomInputProps> = ({
@@ -29,6 +29,7 @@ export const NpvInput: React.FC<CustomInputProps> = ({
   endAdornment,
   ...props
 }) => {
+  void variant;
   const [field, meta] = useField(name);
 
   return (

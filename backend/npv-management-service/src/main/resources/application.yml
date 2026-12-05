@@ -1,0 +1,99 @@
+spring:
+  application:
+   name: npv-management-service
+  datasource:
+    url: jdbc:mysql://localhost:3306/npv_management_service
+    username: npv
+    password: ${NPV_DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+springdoc:
+  version: '@springdoc.version@'
+  swagger-ui:
+    oauth:
+      clientId:
+      clientSecret: ${NPV_OAUTH_CLIENT_SECRET}
+      use-basic-authentication-with-access-code-grant: false
+    persist-authorization: true
+    display-request-duration: true
+  oAuthFlow:
+    tokenUrl:
+    tokenRequestParameters:
+      grant_type: client_credentials
+  default-produces-media-type: application/json
+
+  jmx:
+    enabled: true
+management:
+  endpoints:
+    web:
+      exposure:
+        include:
+          - refresh
+          - health
+          - info
+          - busrefresh
+          - busenv
+  endpoint:
+    health:
+      show-details: always
+  info:
+    git:
+      enabled: true
+resilience4j:
+  retry:
+    configs:
+      default:
+        maxAttempts: 3
+        enableExponentialBackoff: true # wait-duration * (exponential-backoff-multiplier ^ (retry iteration count))
+        exponentialBackoffMultiplier: 2
+        waitDuration: 3s
+        #        exponential-max-wait-duration:
+        retryExceptions:
+          - reactor.netty.http.client.PrematureCloseException
+          - org.springframework.web.reactive.function.client.WebClientRequestException
+          - org.springframework.web.client.HttpServerErrorException
+          - java.io.IOException
+          - java.net.SocketException
+          - java.net.ConnectException
+
+server:
+  port: 8594
+
+auth-service:
+  url: http://localhost:8590
+payment:
+  base-url: https://api.paystack.co
+  api-key: ${PAYMENT_API_KEY}
+  search:
+    # Configure the search report price in kobo (Paystack's NGN minor unit).
+    amount-kobo: ${PAYMENT_SEARCH_AMOUNT_KOBO:0}
+    # A one-time purchase buys one search returning up to this many results, plus one
+    # downloadable report of those results.
+    result-cap: ${PAYMENT_SEARCH_RESULT_CAP:10}
+  subscription:
+    # Results per search for a plan whose billing cycle does not set its own cap.
+    default-result-cap: ${PAYMENT_SUBSCRIPTION_RESULT_CAP:10}
+  refund:
+    # An entirely unused plan cancelled on or before this many days from purchase
+    # qualifies for a full refund. Afterwards the end-of-term rule applies.
+    unused-cancellation-window-days: ${PAYMENT_REFUND_WINDOW_DAYS:7}
+
+subscription:
+  term-sweep:
+    # Closes cancelled and finished terms once their last day has passed.
+    enabled: ${SUBSCRIPTION_TERM_SWEEP_ENABLED:true}
+    initial-delay-ms: 60000
+    interval-ms: 900000
+
+security:
+  jwt:
+    secret-key: ${NPV_JWT_SECRET}
+    expiration-time: 86400000  # 24h in milliseconds
+
+app:
+  resourceid: management-service
+  permitted-paths: "/favicon.ico,/v3/api-docs/**,/swagger-ui/index.html,/swagger-ui.html"

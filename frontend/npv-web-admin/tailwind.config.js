@@ -1,18 +1,18 @@
-/** @type {import('tailwindcss').Config} */
+﻿/** @type {import('tailwindcss').Config} */
 export default {
   content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
   theme: {
     extend: {
       colors: {
-        npv_purple: "#800080",
-        npv_black: "#2B2B2B",
-        npv_grey: "#808080"
+        npv_purple: "#174d3c",
+        npv_black: "#172923",
+        npv_grey: "#78857d"
       },
       fontFamily: {
-        poppins: ["Poppins", "sans-serif"],
-        montserrat: ["Montserrat", "sans-serif"],
-        inter: ["Inter", "sans-serif"],
-        lato: ["Lato", "sans-serif"]
+        poppins: ["DM Sans", "sans-serif"],
+        montserrat: ["DM Sans", "sans-serif"],
+        inter: ["DM Sans", "sans-serif"],
+        lato: ["DM Sans", "sans-serif"]
       }
     }
   },

@@ -1,164 +1,23 @@
-import * as React from "react";
-import {
-  AppBar,
-  Avatar,
-  Box,
-  CssBaseline,
-  Drawer,
-  IconButton,
-  InputBase,
-  Paper,
-  Toolbar
-} from "@mui/material";
-import dayjs from "dayjs";
-import { BiBell, BiSearch } from "react-icons/bi";
-import { Outlet } from "react-router-dom";
-import logo from "../../assets/logo-white.png";
-
-import { Sidebar } from "./components/sidebar/sidebar";
-import { DRAWER_WIDTH } from "../../config/constants";
-import { FaBars, FaCalendarAlt } from "react-icons/fa";
-
-const pageHeader = (
-  <Toolbar className="!mb-10 md:!flex !hidden !px-0 !py-5">
-    <div className="w-full justify-between items-center hidden md:flex">
-      <div>
-        <Paper
-          component="form"
-          className="!w-[300px] lg:!w-[500px]"
-          sx={{
-            p: "2px 4px",
-            display: "flex",
-            alignItems: "center",
-            borderRadius: 30,
-            boxShadow: "rgba(99, 99, 99, 0.2) 0px 2px 8px 0px"
-          }}>
-          <IconButton
-            color="primary"
-            sx={{ p: "10px" }}
-            aria-label="directions">
-            <BiSearch />
-          </IconButton>
-          <InputBase
-            sx={{ ml: 1, flex: 1 }}
-            placeholder="Search"
-            inputProps={{ "aria-label": "search" }}
-          />
-        </Paper>
-      </div>
-      <div className="flex items-center gap-6 ">
-        <p className="text-npv_black text-[14px] font-semibold flex items-center gap-3">
-          <IconButton>
-            <FaCalendarAlt className="text-[20px]" />
-          </IconButton>
-          {dayjs(new Date()).format("dddd, DD MMMM")}
-        </p>
-        <div className="text-npv_black">
-          <IconButton>
-            <BiBell />
-          </IconButton>
-        </div>
-      </div>
-    </div>
-  </Toolbar>
-);
-
+﻿import { useState } from "react";
+import { Outlet, Link, useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "../../context";
+import { navRoutes } from "../../utils/navigator.data";
+import logo from "../../assets/logo-colored.png";
 export const Dashboardlayout = () => {
-  const [mobileOpen, setMobileOpen] = React.useState(false);
-  const [isClosing, setIsClosing] = React.useState(false);
-
-  const handleDrawerClose = () => {
-    setIsClosing(true);
-    setMobileOpen(false);
-  };
-
-  const handleDrawerTransitionEnd = () => {
-    setIsClosing(false);
-  };
-
-  const handleDrawerToggle = () => {
-    if (!isClosing) {
-      setMobileOpen(!mobileOpen);
-    }
-  };
-
-  return (
-    <>
-      <div className="flex">
-        <CssBaseline />
-        <AppBar position="fixed" className="!shadow-none !border-b">
-          <Toolbar className="md:!hidden !flex !items-center !justify-between !bg-white !shadow-none">
-            <div className="flex gap-1 items-end">
-              <img src={logo} alt="Logo" className="w-[25px]" />
-              <span className="text-gray-500 text-[12px] font-medium">
-                Admin
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <IconButton>
-                <Avatar className="!w-[32px] !h-[32px]" />
-              </IconButton>
-              <IconButton
-                color="inherit"
-                aria-label="open drawer"
-                edge="start"
-                onClick={handleDrawerToggle}
-                sx={{ display: { sm: "none" } }}>
-                <FaBars className="text-npv_purple text-[24px]" />
-              </IconButton>
-            </div>
-          </Toolbar>
-        </AppBar>
-        <div className="sidenav">
-          <Box
-            component="nav"
-            sx={{ width: { sm: DRAWER_WIDTH }, flexShrink: { sm: 0 } }}
-            aria-label="Side menu">
-            <Drawer
-              variant="temporary"
-              open={mobileOpen}
-              onTransitionEnd={handleDrawerTransitionEnd}
-              onClose={handleDrawerClose}
-              ModalProps={{
-                keepMounted: true // Better open performance on mobile.
-              }}
-              sx={{
-                display: { xs: "block", sm: "none" },
-                "& .MuiDrawer-paper": {
-                  boxSizing: "border-box",
-                  width: DRAWER_WIDTH
-                }
-              }}>
-              <Sidebar closeSidebar={handleDrawerClose} />
-            </Drawer>
-            <Drawer
-              variant="permanent"
-              sx={{
-                display: { xs: "none", sm: "block" },
-                "& .MuiDrawer-paper": {
-                  boxSizing: "border-box",
-                  width: DRAWER_WIDTH
-                }
-              }}
-              open>
-              <Sidebar closeSidebar={handleDrawerClose} />
-            </Drawer>
-          </Box>
-        </div>
-        <Box
-          component="main"
-          sx={{
-            flexGrow: 1,
-            p: 3,
-            width: { sm: `calc(100% - ${DRAWER_WIDTH}px)` }
-          }}>
-          <div className="w-full container mx-auto lg:px-6">
-            {pageHeader}
-            <Toolbar className="md:!hidden" />
-            <Outlet />
-          </div>
-        </Box>
-      </div>
-    </>
-  );
+  const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+  const active = (path:string) => pathname === path || (path !== "/" && pathname.startsWith(path + "/")) || (path === "/user-management" && pathname.startsWith("/user/")) || (path === "/upload-management" && pathname.startsWith("/properties/"));
+  const title = pathname.startsWith("/user/") ? "Manage User" : pathname.startsWith("/properties/") ? "Manage Property" : navRoutes.find(item => active(item.path))?.name || "Admin workspace";
+  const icons = ["⌂","♙","▤","▧","♧","⚙","↪"];
+  return <div className="npv-admin-template">
+    {open && <button className="sidebar-scrim" aria-label="Close navigation" onClick={() => setOpen(false)} />}
+    <aside className={`sidebar${open ? " open" : ""}`}>
+      <Link className="brand" to="/"><img src={logo} alt="" /><span><b>Nigeria Property Vault</b><small>ADMIN</small></span></Link>
+      <div className="nav-caption">WORKSPACE</div><nav aria-label="Workspace">{navRoutes.map((item,index) => item.name === "Logout" ? <button key={item.name} className="nav-link" onClick={() => {logout();navigate("/login");}}><i>{icons[index]}</i><span>{item.name}</span></button> : <Link key={item.name} className={`nav-link${active(item.path) ? " active" : ""}`} aria-current={active(item.path) ? "page" : undefined} to={item.path} onClick={() => setOpen(false)}><i>{icons[index]}</i><span>{item.name}</span></Link>)}</nav>
+      <div className="side-bottom"><div className="side-note"><span>✦</span><b>Secure property records.</b><p>Manage users, documents and platform access from one place.</p></div><div className="profile"><div className="avatar">AD</div><div><b>Administrator</b><small>Admin account</small></div><span>···</span></div></div>
+    </aside>
+    <main className="main"><header className="topbar"><button className="menu" aria-label="Open navigation" aria-expanded={open} onClick={() => setOpen(!open)}>☰</button><div className="crumb">Admin workspace <b>/</b> {title}</div><div className="top-actions"><span className="date">{new Date().toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"})}</span><div className="avatar">AD</div></div></header><div className="content"><Outlet /><footer>© {new Date().getFullYear()} Nigeria Property Vault <span>Administrative workspace</span></footer></div></main>
+  </div>;
 };

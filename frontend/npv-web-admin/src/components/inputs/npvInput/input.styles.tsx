@@ -2,7 +2,7 @@ import { FormControl, styled } from "@mui/material";
 
 export const InputBox = styled(FormControl)(({ theme }) => ({
   margin: "0.5rem 0",
-  fontFamily: "Poppins",
+  fontFamily: '"DM Sans", sans-serif',
 
   "& .MuiOutlinedInput-root": {
     borderRadius: "8px"

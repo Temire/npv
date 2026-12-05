@@ -1,0 +1,82 @@
+spring:
+  application:
+    name: npv-document-service
+  datasource:
+    url: jdbc:mysql://localhost:3306/npv_document_service
+    username: npv
+    password: ${NPV_DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+server:
+  port: 8593
+
+security:
+  jwt:
+    secret-key: ${NPV_JWT_SECRET}
+    expiration-time: 86400000  # 24h in milliseconds
+
+app:
+  resourceid: document-service
+  permitted-paths: "/favicon.ico,/v3/api-docs/**,/swagger-ui/index.html,/swagger-ui.html"
+
+user-service:
+  url: http://localhost:8592
+
+notification-service:
+  url: http://localhost:8596
+
+# The certificate of submission carries a stamp code derived from the record it was issued
+# for, so one certificate cannot be passed off as another. Set NPV_CERTIFICATE_SIGNING_KEY in
+# the environment before deploy; an empty key issues certificates with no stamp code rather
+# than one anybody could reproduce.
+certificate:
+  signing-key: ${NPV_CERTIFICATE_SIGNING_KEY}
+  verification-url: ${NPV_CERTIFICATE_VERIFICATION_URL:http://localhost:5174/verify-certificate}
+
+# Approval is what makes a property searchable, so this service publishes it.
+search-service:
+  url: ${SEARCH_SERVICE_URL:http://localhost:8595}
+  # Presented when the index is maintained on an owner's behalf (consent withdrawn, property
+  # deleted), where there is no admin bearer to forward. Must match the search service's
+  # search.index.service-token. Set NPV_INDEX_TOKEN in both services before deploy.
+  index-token: ${NPV_INDEX_TOKEN}
+
+email:
+  templates:
+    approved:
+      subject: "Property Upload Update!"
+      body: |
+        <html>
+          <body>
+            <p>Congratulations, your document upload for the property: %s has been approved</p>
+        
+            <p>Kindly log in to your dashboard to see more information on this</p>
+            <p>Best regards,<br>Nigeria Property Vault Team</p>
+          </body>
+        </html>
+    resubmission:
+      subject: "Property Upload Update!"
+      body: |
+        <html>
+          <body>
+            <p>Your document upload for the property: %s has been sent back for resubmission for the follow in reason: </p>
+            <p>%s</p>
+            <p>Kindly log in to your dashboard to see mre information on this</p>
+            <p>Best regards,<br>Nigeria Property Vault Team</p>
+          </body>
+        </html>
+    rejection:
+      subject: "Property Upload Update!"
+      body: |
+        <html>
+          <body>
+            <p>Your document upload for the property: %s has been rejected for the following reason: </p>
+            <p>%s</p>
+            <p>Kndly make the necessary adjustmens and resubmit a new upload for this property.</p>
+            <p>Best regards,<br>Nigeria Property Vault Team</p>
+          </body>
+        </html>

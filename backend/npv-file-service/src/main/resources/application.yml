@@ -1,0 +1,24 @@
+app:
+  cdn:
+    url: https://cdn.pario.ng/cdn
+    dir: D:\cdn\
+    link-signing-secret: ${CDN_LINK_SIGNING_SECRET:}
+    link-ttl-seconds: 300
+  resourceid: file-service
+  permitted-paths: "/favicon.ico,/v3/api-docs/**,/swagger-ui/index.html,/swagger-ui.html"
+
+user-service:
+  url: http://localhost:8592
+
+server:
+  port: 8591
+  compression:
+    enabled: true
+    mime-types: image/jpeg,image/png,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document
+    min-response-size: 1024
+
+security:
+  jwt:
+    secret-key: ${NPV_JWT_SECRET}
+    expiration-time: 86400000  # 24h in milliseconds
+
