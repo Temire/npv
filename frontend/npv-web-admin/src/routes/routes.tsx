@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { Route, Routes } from "react-router-dom";
 import {
   DASHBOARD_URL,
@@ -11,6 +11,9 @@ import {
   MANAGE_USER_URL,
   ROLE_MGMNT_URL,
   UNAUTHORIZED_URL,
+  FORGOT_PASSWORD_URL,
+  PASSWORD_VERIFY_EMAIL_URL,
+  SET_PASSWORD_URL,
 } from "../utils/routes.url";
 import { RouteGuard } from "../utils";
 import {
@@ -24,48 +27,43 @@ import {
   RoleManagement,
 } from "../pages/app";
 import { Login } from "../pages/auth";
+import ForgotPassword from "../pages/auth/forgot-password/forgot-password";
+import VerifyEmail from "../pages/auth/forgot-password/verify-email";
+import SetNewPassword from "../pages/auth/forgot-password/set-new";
 import { AuthLayout, Dashboardlayout } from "../components";
 import { UnauthorizedPage } from "../pages/unauthorized";
 import { Roles } from "../types/enums";
 import { withAuthorization } from "../hoc";
 import { useUser } from "../context";
 
+// Keep route component identities stable across session and profile updates.
+const RoleManagementWithAuthorization = withAuthorization([
+  Roles.SUPER_ADMIN,
+])(RoleManagement);
+
+// User
+const UserManagementWithAuthorization = withAuthorization([
+  Roles.ADMIN_USER_MGT,
+  Roles.SUPER_ADMIN,
+])(UserManagement);
+const ManageUserWithAuthorization = withAuthorization([
+  Roles.ADMIN_USER_MGT,
+  Roles.SUPER_ADMIN,
+])(ManageUser);
+
+// Property
+const PropertyManagementWithAuthorization = withAuthorization([
+  Roles.ADMIN_PROPERTY_MGT,
+  Roles.SUPER_ADMIN,
+])(PropertyManagement);
+const ManagePropertyWithAuthorization = withAuthorization([
+  Roles.ADMIN_PROPERTY_MGT,
+  Roles.SUPER_ADMIN,
+])(ManageProperty);
+
 const MainRoutes = () => {
   const { user } = useUser();
-  const [userRole, setUserRole] = useState<Roles | undefined>(undefined);
-  // const userRole: Roles = user?.role as Roles;
-
-  useEffect(() => {
-    if (user) {
-      setUserRole(user?.role);
-    }
-  }, [user]);
-
- 
-
-  const RoleManagementWithAuthorization = withAuthorization([
-    Roles.SUPER_ADMIN,
-  ])(RoleManagement);
-
-  // User
-  const UserManagementWithAuthorization = withAuthorization([
-    Roles.ADMIN_USER_MGT,
-    Roles.SUPER_ADMIN,
-  ])(UserManagement);
-  const ManageUserWithAuthorization = withAuthorization([
-    Roles.ADMIN_USER_MGT,
-    Roles.SUPER_ADMIN,
-  ])(ManageUser);
-
-  // Property
-  const PropertyManagementWithAuthorization = withAuthorization([
-    Roles.ADMIN_PROPERTY_MGT,
-    Roles.SUPER_ADMIN,
-  ])(PropertyManagement);
-  const ManagePropertyWithAuthorization = withAuthorization([
-    Roles.ADMIN_PROPERTY_MGT,
-    Roles.SUPER_ADMIN,
-  ])(ManageProperty);
+  const userRole = user?.role;
 
   return (
     <Routes>
@@ -74,6 +72,11 @@ const MainRoutes = () => {
         <React.Fragment>
           <Route path={LOGIN_PAGE_URL} element={<Login />} />
           {/* <Route path={SIGNUP_PAGE_URL} element={<SignUp />} /> */}
+
+          {/* Administrator password recovery */}
+          <Route path={FORGOT_PASSWORD_URL} element={<ForgotPassword />} />
+          <Route path={PASSWORD_VERIFY_EMAIL_URL} element={<VerifyEmail />} />
+          <Route path={SET_PASSWORD_URL} element={<SetNewPassword />} />
         </React.Fragment>
       </Route>
 

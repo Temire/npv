@@ -1,0 +1,1 @@
+ALTER TABLE users ADD active BIT(1) DEFAULT 1 AFTER  role

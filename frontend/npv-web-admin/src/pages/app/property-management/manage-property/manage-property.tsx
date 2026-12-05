@@ -1,3 +1,5 @@
+import { QueryError } from "../../../../components/query-error";
+import { IPropertyDocument } from "../../../../types";
 // import React from "react";
 
 import {
@@ -27,6 +29,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { useUser } from "../../../../context";
 import {
   getSingleProperty,
+  getPropertyReviewHistory,
   getPropertyDocuments,
   propertyApproval
 } from "../../../../services";
@@ -63,7 +66,7 @@ interface FileIconProps {
 }
 
 const validationSchema = Yup.object().shape({
-  rejectionReason: Yup.string().required("Rejection reason is required")
+  rejectionReason: Yup.string().trim().required("Rejection reason is required")
 });
 const fileTypeColors: Record<FileExtension, string> = {
   pdf: "#F40F02",
@@ -133,6 +136,7 @@ export const ManageProperty = () => {
 
   const {
     data: property_data,
+    isError: propertyError,
     isLoading: property_isLoading,
     refetch: refetch_property
   } = useQuery({
@@ -157,6 +161,12 @@ export const ManageProperty = () => {
     enabled: !!propertyId
   });
 
+  const { data: reviewHistory = [], isLoading: historyLoading, isError: historyError, refetch: refetchHistory } = useQuery({
+    queryKey: ["GetPropertyReviewHistory", propertyId],
+    queryFn: () => getPropertyReviewHistory({ propertyId }),
+    enabled: !!propertyId
+  });
+
   const onApproveProperty = useMutation({
     mutationKey: ["propertyApproval"],
     mutationFn: propertyApproval,
@@ -165,6 +175,7 @@ export const ManageProperty = () => {
       toast.success("Property status updated successfully.");
       refetch_property();
       refetch_documents();
+      void refetchHistory();
       setTimeout(() => {
         refetch_property();
         refetch_documents();
@@ -176,8 +187,7 @@ export const ManageProperty = () => {
     }
   });
 
-  const handlePropertyApproval = (values: any) => {
-    console.log(values);
+  const handlePropertyApproval = (values: Parameters<typeof propertyApproval>[0]) => {
     onApproveProperty.mutate(values);
   };
 
@@ -195,14 +205,35 @@ export const ManageProperty = () => {
     }
   };
 
+  if (propertyError) return <QueryError onRetry={() => void refetch_property()} />;
+
   const propertyData = property_data && property_data;
   const documentsData = (documents_data && documents_data) || [];
 
+  // A review decision is final: the service admits a decision only on a property that is
+  // still pending or has just been resubmitted. Leaving the buttons live on an already
+  // decided property offered the administrator three actions that could only fail.
+  const decisionIsOpen =
+    propertyData?.approvalStatus === "PENDING" ||
+    propertyData?.approvalStatus === "RESUBMITTED";
+  // RESUBMISSION_REQUESTED is not a closed decision, it is a wait on the owner, so it must not
+  // be described as unchangeable. Approved and rejected are final and read as such.
+  const decisionClosedReason = decisionIsOpen
+    ? ""
+    : propertyData?.approvalStatus === "RESUBMISSION_REQUESTED"
+      ? "Corrections have been requested. The next decision becomes available once the owner resubmits the documents."
+      : propertyData?.approvalStatus === "APPROVED" ||
+          propertyData?.approvalStatus === "REJECTED"
+        ? `This property has already been ${formatStatusName(
+            propertyData.approvalStatus
+          ).toLowerCase()}. A recorded decision cannot be changed.`
+        : "";
+
   return (
-    <section>
-      {/* Split View */}
-      <div className="flex items-center gap-6 flex-wrap justify-between !mb-6">
-        <div className="flex items-center gap-3">
+    <section className="npv-property-review">
+
+      <div className="npv-property-review-header">
+        <div className="npv-property-review-navigation">
           <Button
             onClick={goBack}
             variant="text"
@@ -210,30 +241,37 @@ export const ManageProperty = () => {
             <FaArrowLeftLong />
             Go back
           </Button>
-          <p className="text-[18px] font-semibold">Property Id:</p>
-          <p className="px-2 py-1 rounded-[8px] font-semibold text-[15px] text-[#1A9882] bg-[#E9FAF7] w-fit ">
-            {propertyId}
-          </p>
+          <p className="npv-property-review-id">Property ID: <span>{propertyId}</span></p>
+
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <header className="npv-admin-heading"><span className="npv-admin-eyebrow">DOCUMENT MANAGEMENT / PROPERTY REVIEW</span><h1>Manage Property</h1><p>Inspect property details and supporting documents before recording a review decision.</p></header>
+        <div className="npv-property-review-decisions flex flex-wrap items-center gap-3">
           <Button
             onClick={() => setOpenApproveModal("approve")}
+            disabled={!decisionIsOpen}
             variant="text"
             className="!normal-case !font-semibold !text-green-600 !bg-green-100 !text-base !px-10 !py-3 !rounded-[8px]">
             Approve
           </Button>
           <Button
             onClick={() => setOpenApproveModal("reject")}
+            disabled={!decisionIsOpen}
             variant="text"
             className="!normal-case !font-semibold !text-red-600 !bg-red-100 !text-base !px-10 !py-3 !rounded-[8px]">
             Reject
           </Button>
           <Button
             onClick={() => setOpenApproveModal("review")}
+            disabled={!decisionIsOpen}
             variant="text"
             className="!normal-case !font-semibold !text-amber-600 !bg-amber-100 !text-base !px-10 !py-3 !rounded-[8px]">
             Send back for review
           </Button>
+          {!decisionIsOpen && decisionClosedReason && (
+            <p className="npv-property-review-decision-note" role="status">
+              {decisionClosedReason}
+            </p>
+          )}
         </div>
       </div>
 
@@ -244,7 +282,7 @@ export const ManageProperty = () => {
           ) : (
             <>
               {/* Image View */}
-              <div className="flex flex-wrap gap-6 items-stretch mb-10">
+              <section className="npv-property-images-panel"><h2>Property images</h2><div className="npv-property-images flex flex-wrap gap-6 items-stretch mb-10">
                 <div className="w-full border border-gray-300 bg-gray-50 h-[200px] lg:h-[400px] border-dashed lg:w-[calc(50%-12px)] rounded-[8px]">
                   {propertyData?.mainPropertyImageUrl ? (
                     <img
@@ -286,8 +324,9 @@ export const ManageProperty = () => {
                 </div>
               </div>
 
+              </section>
               {/* Details View */}
-              <div className="border p-4 rounded-[8px]">
+              <div className="npv-property-details border p-4 rounded-[8px]">
                 <div className="mb-10">
                   <h2 className="mb-5 text-[24px] font-bold">
                     Property details
@@ -480,6 +519,16 @@ export const ManageProperty = () => {
                   </div>
                 )}
               </div>
+              <section className="panel" aria-label="Review history">
+                <h2 className="text-lg font-bold mb-4">Review history</h2>
+                {historyLoading ? <p role="status">Loading review history...</p> : historyError ? <QueryError onRetry={() => void refetchHistory()} /> : reviewHistory.length === 0 ? <p>No review decisions recorded yet.</p> : (
+                  <ol className="flex flex-col gap-4">{reviewHistory.map(event => <li key={event.id} className="border-l-2 border-slate-200 pl-3">
+                    <p className="font-semibold">{formatStatusName(event.status)}</p>
+                    {event.reason && <p className="break-words">{event.reason}</p>}
+                    {event.createdAt && <time dateTime={event.createdAt} className="text-xs text-slate-500">{new Date(event.createdAt).toLocaleString()}</time>}
+                  </li>)}</ol>
+                )}
+              </section>
               <div className="border p-4 rounded-[8px] flex flex-col gap-8">
                 <div>
                   <h2 className="mb-5 text-[24px] font-bold">
@@ -489,7 +538,7 @@ export const ManageProperty = () => {
                   <div className="flex flex-col gap-4">
                     {documentsData &&
                       documentsData.length > 0 &&
-                      documentsData?.map((document: any, idx: number) => (
+                      documentsData?.map((document: { document: IPropertyDocument }, idx: number) => (
                         <div
                           className="w-full max-w-[600px] border border-solid border-[#8000803D] rounded-[8px] shadow-[2px_2px_4px_0px_#80008026] bg-white p-4 flex items-center gap-4"
                           key={idx}>
@@ -586,8 +635,7 @@ export const ManageProperty = () => {
           initialValues={initialValues}
           validationSchema={validationSchema}
           enableReinitialize
-          onSubmit={async (values: any) => {
-            console.log(values);
+          onSubmit={async (values) => {
             const payload = {
               status: "REJECTED",
               propertyId: propertyId,
@@ -659,15 +707,14 @@ export const ManageProperty = () => {
         }}>
         <Formik
           initialValues={initialValues}
-          validationSchema={null}
+          validationSchema={validationSchema}
           enableReinitialize
-          onSubmit={async (values: any) => {
-            console.log(values);
+          onSubmit={async (values) => {
             const payload = {
               status: "RESUBMISSION_REQUESTED",
               propertyId: propertyId,
               propertyDocuments: values.propertyDocuments,
-              rejectionReason: ""
+              rejectionReason: values.rejectionReason
             };
             handlePropertyApproval(payload);
           }}>
@@ -680,7 +727,7 @@ export const ManageProperty = () => {
           }) => {
             return (
               <form onSubmit={handleSubmit}>
-                <div>
+                <div className="property-detail-page">
                   <div className="flex flex-col justify-center items-center text-center gap-6 my-10">
                     <FaCircleExclamation className="text-amber-400 text-[48px] lg:text-[80px]" />
                     <p>

@@ -3,11 +3,12 @@ import { getAxiosInstance } from "./instance";
 // const port = "8591";
 const baseUrl = import.meta.env.VITE_API_BASE_URL ?? "https://npv-api.pario.ng/api/v1/";
 
-export const getAllProperties = async (data: any) => {
+export const getAllProperties = async (data: { pageSize: number | string; pageNumber: number | string; query?: string; active?: boolean; role?: string; status?: string }) => {
   const axiosInstance = getAxiosInstance(baseUrl);
 
   const response = await axiosInstance({
-    url: `/property?pageSize=${data?.pageSize}&pageNumber=${data?.pageNumber}`,
+    url: `/property`,
+    params: data,
     method: "GET"
   });
 
@@ -25,7 +26,7 @@ export const getApprovedProperties = async () => {
   return response.data;
 };
 
-export const getSingleProperty = async (data: any) => {
+export const getSingleProperty = async (data: { propertyId?: string | number }) => {
   const axiosInstance = getAxiosInstance(baseUrl);
 
   const response = await axiosInstance({
@@ -36,7 +37,7 @@ export const getSingleProperty = async (data: any) => {
   return response.data;
 };
 
-export const getPropertyDocuments = async (data: any) => {
+export const getPropertyDocuments = async (data: { propertyId?: string | number }) => {
   const axiosInstance = getAxiosInstance(baseUrl);
 
   const response = await axiosInstance({
@@ -47,7 +48,7 @@ export const getPropertyDocuments = async (data: any) => {
   return response.data;
 };
 
-export const propertyApproval = async (data: any) => {
+export const propertyApproval = async (data: { propertyId?: string | number; status: string; propertyDocuments: string[]; rejectionReason: string }) => {
   const axiosInstance = getAxiosInstance(baseUrl);
 
   const response = await axiosInstance({
@@ -59,7 +60,7 @@ export const propertyApproval = async (data: any) => {
   return response.data;
 };
 
-export const getUserProperties = async (data: any) => {
+export const getUserProperties = async (data: { userId?: string | number; pageSize: number | string; pageNumber: number | string }) => {
   const axiosInstance = getAxiosInstance(baseUrl);
 
   const response = await axiosInstance({
@@ -67,5 +68,11 @@ export const getUserProperties = async (data: any) => {
     method: "GET"
   });
 
+  return response.data;
+};
+
+export interface PropertyReviewEvent { id: number; status: string; reason?: string; createdAt?: string; }
+export const getPropertyReviewHistory = async ({ propertyId }: { propertyId?: string }) => {
+  const response = await getAxiosInstance(baseUrl).get<PropertyReviewEvent[]>(`/property/${propertyId}/review-history`);
   return response.data;
 };

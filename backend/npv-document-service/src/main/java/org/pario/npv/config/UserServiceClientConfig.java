@@ -1,0 +1,66 @@
+package org.pario.npv.config;
+
+import lombok.extern.slf4j.Slf4j;
+import org.pario.npv.client.user.UserServiceClient;
+import org.pario.npv.exception.ApplicationException;
+import org.pario.npv.instrumentation.interceptor.RestClientLoggingInterceptor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.BufferingClientHttpRequestFactory;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.http.converter.HttpMessageConverter;
+import org.springframework.web.client.HttpMessageConverterExtractor;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.support.RestClientAdapter;
+import org.springframework.web.service.invoker.HttpServiceProxyFactory;
+
+import java.net.http.HttpClient;
+import java.time.Duration;
+import java.util.List;
+
+/*
+ * Created by Temire - 04/07/2024 (21:10)
+ */
+@Slf4j
+@Configuration
+public class UserServiceClientConfig {
+
+    @Value("${user-service.url}")
+    private String baseUrl;
+
+    @Bean
+    public UserServiceClient userServiceClient(List<HttpMessageConverter<?>> messageConverters) {
+        var httpClient = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(60))
+                .version(HttpClient.Version.HTTP_1_1)
+                .build();
+        var factory = new JdkClientHttpRequestFactory(httpClient);
+        factory.setReadTimeout(Duration.ofSeconds(60));
+        var builder = RestClient.builder()
+                .baseUrl(baseUrl)
+                .requestInterceptor(new RestClientLoggingInterceptor())
+                .requestFactory(new BufferingClientHttpRequestFactory(factory))
+                .defaultHeader("Content-Type", "application/json")
+                .defaultStatusHandler(HttpStatusCode::isError, (request, response) -> {
+                    log.error("Error while calling endpoint with status code {}", response.getStatusCode());
+                    var mediaType = response.getHeaders().getContentType();
+                    var httpStatus = response.getStatusCode().value();
+                    assert mediaType != null;
+                    if (mediaType.equals(MediaType.TEXT_HTML) || mediaType.equals(MediaType.APPLICATION_OCTET_STREAM)) {
+                        throw new ApplicationException("User Service is down", "91-80", httpStatus);
+                    }
+                    log.error("Response is text/plain {}", response);
+                    HttpMessageConverterExtractor<String> extractor =
+                            new HttpMessageConverterExtractor<>(String.class, messageConverters);
+                    var err = extractor.extractData(response);
+                    assert err != null;
+                    throw new ApplicationException(err, String.valueOf(httpStatus), httpStatus);
+                }).build();
+        HttpServiceProxyFactory proxyFactory = HttpServiceProxyFactory.builderFor(RestClientAdapter.create(builder))
+                .build();
+        return proxyFactory.createClient(UserServiceClient.class);
+    }
+}

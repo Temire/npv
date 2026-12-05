@@ -1,72 +1,36 @@
 import { Formik } from "formik";
-import * as React from "react";
 import * as Yup from "yup";
+import { useMutation } from "@tanstack/react-query";
 import { NpvInput } from "../../../../components";
-import { Button } from "@mui/material";
+import { changeOwnPassword } from "../../../../services/user";
 
-const validationSchema = Yup.object().shape({
-  password: Yup.string().required("Password is required"),
-  confirmPassword: Yup.string()
-    .required("Confirm your password")
-    .oneOf([Yup.ref("password")], "Passwords must match")
+const initialValues = { currentPassword: "", newPassword: "", confirmPassword: "" };
+const schema = Yup.object({
+  currentPassword: Yup.string().required("Enter your current password"),
+  newPassword: Yup.string().required("Enter a new password").min(8, "Use at least 8 characters").max(72)
+    .notOneOf([Yup.ref("currentPassword")], "Choose a different password"),
+  confirmPassword: Yup.string().required("Confirm your new password").oneOf([Yup.ref("newPassword")], "Passwords must match")
 });
-
 export const ChangePassword = () => {
-  const [initialValues] = React.useState({
-    password: "",
-    confirmPassword: ""
-  });
-  return (
-    <div className="w-full max-w-[500px]">
-      <div className="pb-3 mb-5">
-        <p className="text-[20px] font-semibold text-black">
-          Update your password
-        </p>
-      </div>
-
-      <Formik
-        initialValues={initialValues}
-        validationSchema={validationSchema}
-        onSubmit={async (values) => {
-          console.log(values);
-        }}>
-        {({
-          handleBlur,
-          handleSubmit,
-          handleChange,
-          values: { password, confirmPassword }
-        }) => (
-          <form onSubmit={handleSubmit}>
-            <div className="mb-10 flex flex-col gap-4">
-              <NpvInput
-                fullWidth={false}
-                label="New password"
-                type="password"
-                name="password"
-                placeholder="Enter new password"
-                value={password}
-                onChange={handleChange}
-                onBlur={handleBlur}
-              />
-              <NpvInput
-                fullWidth
-                label="Confirm new password"
-                type="password"
-                name="confirmPassword"
-                placeholder="Confirm new password"
-                value={confirmPassword}
-                onChange={handleChange}
-                onBlur={handleBlur}
-              />
-            </div>
-            <Button
-              className="!text-[#F3F3F3] !normal-case !text-[16px] !font-semibold !font-montserrat !rounded-[12px] !bg-npv_purple !px-8 !py-4 !mb-10 !w-fit"
-              type="submit">
-              Save
-            </Button>
-          </form>
-        )}
-      </Formik>
-    </div>
-  );
+  const mutation = useMutation({ mutationFn: changeOwnPassword });
+  return <section className="w-full max-w-[500px]">
+    <div className="panel-head"><h2>Update your password</h2></div>
+    <p className="muted">Enter your current password and a new password of at least 8 characters.</p>
+    <Formik initialValues={initialValues} validationSchema={schema}
+      onSubmit={async (values, helpers) => {
+        try { await mutation.mutateAsync({ currentPassword: values.currentPassword, newPassword: values.newPassword }); helpers.resetForm(); }
+        catch { /* Render safe feedback without server diagnostics or submitted values. */ }
+      }}>
+      {({ handleSubmit, isSubmitting, dirty }) => <form onSubmit={handleSubmit}>
+        <div className="form-grid" style={{ gridTemplateColumns: "1fr", margin: "24px 0" }}>
+          <NpvInput fullWidth label="Current password" name="currentPassword" type="password" autoComplete="current-password" />
+          <NpvInput fullWidth label="New password" name="newPassword" type="password" autoComplete="new-password" />
+          <NpvInput fullWidth label="Confirm new password" name="confirmPassword" type="password" autoComplete="new-password" />
+        </div>
+        {mutation.isError && <p role="alert">Unable to change password. Check your current password and try again.</p>}
+        {mutation.isSuccess && !dirty && <p role="status">Your password has been changed.</p>}
+        <button className="btn" type="submit" disabled={isSubmitting}>{isSubmitting ? "Saving…" : "Save password"}</button>
+      </form>}
+    </Formik>
+  </section>;
 };

@@ -1,0 +1,70 @@
+spring:
+  application:
+    name: npv-notification-service
+
+  datasource:
+    url: jdbc:mysql://localhost:3306/npv_notification_service?createDatabaseIfNotExist=true
+    username: ${NPV_DB_USERNAME:npv}
+    password: ${NPV_DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+  mail:
+    host: mail.pario.ng
+    port: 587
+    username: ${NPV_MAIL_USERNAME:info@pario.ng}
+    password: ${NPV_DB_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          # Port 587 is the submission port: the session starts in plaintext and
+          # is upgraded with STARTTLS. Implicit TLS (ssl.enable) applies to 465
+          # only and must stay off here, or the handshake never completes.
+          ssl:
+            enable: false
+          starttls:
+            enable: true
+            required: true
+          # Without these an unreachable mail host blocks the request thread
+          # until the caller's own read timeout fires.
+          connectiontimeout: 10000
+          timeout: 10000
+          writetimeout: 10000
+
+server:
+  port: 8596
+
+security:
+  jwt:
+    secret-key: ${NPV_JWT_SECRET}
+    expiration-time: 86400000  # 24h in milliseconds
+
+app:
+  resourceid: notification-service
+  permitted-paths: "/favicon.ico,/v3/api-docs/**,/swagger-ui/index.html,/swagger-ui.html"
+
+notification:
+  mail:
+    from: ${NPV_MAIL_USERNAME:info@pario.ng}
+  otp:
+    # Pepper for the stored HMAC of each passcode. Override per environment.
+    secret: ${NPV_OTP_SECRET}
+    length: 6
+    time-to-live: 10m
+    resend-interval: 60s
+    max-attempts: 5
+    subject: "Your Nigeria Property Vault verification code"
+    body: |
+      <html>
+        <body>
+          <p>Your Nigeria Property Vault verification code is: <strong>%1$s</strong></p>
+          <p>It expires in %2$s minutes. Do not share this code with anyone.</p>
+          <p>If you did not request this code, you can safely ignore this email.</p>
+          <p>Best regards,<br>Nigeria Property Vault Team</p>
+        </body>
+      </html>

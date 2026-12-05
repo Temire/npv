@@ -1,0 +1,15 @@
+-- Apply explicitly to existing MySQL management-service databases.
+--
+-- A plan's price and billing cycle moved from `subscriptions` to
+-- `subscription_cycle_mapping`, so the `Subscription` entity no longer maps
+-- `amount`, `subscription_cycle` or `subscription_type`. Hibernate schema update
+-- never removes a column it stopped mapping, so on any database created before
+-- that move `subscriptions.amount` is still NOT NULL with no default and every
+-- administrator attempt to create a plan fails:
+--
+--   Field 'amount' doesn't have a default value
+--
+-- The columns are left in place rather than dropped, so nothing legacy is lost on
+-- a database that still holds values in them. Making them nullable is the smallest
+-- change that lets the current entity insert a row.
+ALTER TABLE subscriptions MODIFY COLUMN amount BIGINT NULL;

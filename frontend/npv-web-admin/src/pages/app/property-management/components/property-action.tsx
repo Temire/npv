@@ -4,7 +4,7 @@ import { MdOutlineMoreVert } from "react-icons/md";
 import { generatePath, useNavigate } from "react-router-dom";
 import { MANAGE_PROPERTY_URL } from "../../../../utils";
 
-export const ActionCell: React.FC<{ row: any }> = ({ row }) => {
+export const ActionCell: React.FC<{ row: { id: string | number } }> = ({ row }) => {
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const navigate = useNavigate();
 
@@ -42,7 +42,7 @@ export const ActionCell: React.FC<{ row: any }> = ({ row }) => {
           horizontal: "right"
         }}>
         <MenuItem
-          onClick={() => handleActionClick(row.id)}
+          onClick={() => handleActionClick(String(row.id))}
           className="!font-bold !text-[15px] !py-4">
           Manage
         </MenuItem>

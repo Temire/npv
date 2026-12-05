@@ -1,3 +1,4 @@
+import { Theme } from "@mui/material/styles";
 import { ButtonBox } from "./button.styles";
 import * as React from "react";
 import { CircularProgress } from "@mui/material";
@@ -13,12 +14,12 @@ export const NpvButton: React.FC<IButtonProps> = ({
   extraClass
 }) => {
   const btnPrimary = {
-    backgroundColor: (theme: any) => theme.palette.primary.main,
+    backgroundColor: (theme: Theme) => theme.palette.primary.main,
     color: "#ffffff",
-    borderColor: (theme: any) => theme.palette.primary.main,
+    borderColor: (theme: Theme) => theme.palette.primary.main,
 
     "&:hover": {
-      backgroundColor: (theme: any) => theme.palette.primary.light
+      backgroundColor: (theme: Theme) => theme.palette.primary.light
     },
 
     "&:disabled": {
@@ -31,20 +32,20 @@ export const NpvButton: React.FC<IButtonProps> = ({
     backgroundColor: "transparent",
     color:
       variant === "PrimaryOutline"
-        ? (theme: any) => theme.palette.primary.main
-        : (theme: any) => theme.palette.secondary.main,
+        ? (theme: Theme) => theme.palette.primary.main
+        : (theme: Theme) => theme.palette.secondary.main,
     borderColor:
       variant === "PrimaryOutline"
-        ? (theme: any) => theme.palette.primary.main
-        : (theme: any) => theme.palette.secondary.main,
+        ? (theme: Theme) => theme.palette.primary.main
+        : (theme: Theme) => theme.palette.secondary.main,
     borderWidth: "1px",
 
     "&:hover": {
       color: "#ffffff",
       backgroundColor:
         variant === "PrimaryOutline"
-          ? (theme: any) => theme.palette.primary.main
-          : (theme: any) => theme.palette.secondary.main
+          ? (theme: Theme) => theme.palette.primary.main
+          : (theme: Theme) => theme.palette.secondary.main
     },
 
     "&:disabled": {
@@ -55,13 +56,13 @@ export const NpvButton: React.FC<IButtonProps> = ({
 
   const btnSecondary = {
     backgroundColor: "transparent",
-    color: (theme: any) => theme.palette.secondary.main,
-    borderColor: (theme: any) => theme.palette.secondary.main,
+    color: (theme: Theme) => theme.palette.secondary.main,
+    borderColor: (theme: Theme) => theme.palette.secondary.main,
     borderWidth: "1px",
 
     "&:hover": {
       color: "#ffffff",
-      backgroundColor: (theme: any) => theme.palette.secondary.light
+      backgroundColor: (theme: Theme) => theme.palette.secondary.light
     },
 
     "&:disabled": {
@@ -105,7 +106,7 @@ export const NpvButton: React.FC<IButtonProps> = ({
 
 interface IButtonProps {
   link?: string;
-  click?: any;
+  click?: React.MouseEventHandler<HTMLButtonElement>;
   isDisabled?: boolean;
   isFullWidth?: boolean;
   loading?: boolean;

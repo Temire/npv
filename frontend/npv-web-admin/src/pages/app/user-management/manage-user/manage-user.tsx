@@ -1,3 +1,5 @@
+import { QueryError } from "../../../../components/query-error";
+import { PageTitle } from "../../../../components/page-title";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import * as React from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -54,12 +56,12 @@ interface UserDetails {
 }
 
 const SkeletonLoader = () => (
-  <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 md:p-6 md:border rounded-lg">
-    <div className="bg-white rounded-xl shadow-md overflow-hidden transition-all duration-300 hover:shadow-lg">
-      <div className="bg-gradient-to-r from-blue-500 to-indigo-600 p-4">
-        <h2 className="text-2xl font-bold text-white">User Details</h2>
+  <div className="two-col">
+    <div className="panel">
+      <div className="panel-head">
+        <h2 className="detail-section-title">User Details</h2>
       </div>
-      <div className="p-6 space-y-4">
+      <div className="detail-grid">
         <div className="h-6 bg-gray-300 rounded w-3/4 animate-pulse"></div>
         <div className="h-6 bg-gray-300 rounded w-1/2 animate-pulse"></div>
         <div className="h-6 bg-gray-300 rounded w-2/3 animate-pulse"></div>
@@ -69,11 +71,11 @@ const SkeletonLoader = () => (
       </div>
     </div>
 
-    <div className="bg-white rounded-xl shadow-md overflow-hidden transition-all duration-300 hover:shadow-lg">
-      <div className="bg-gradient-to-r from-green-500 to-teal-600 p-4">
-        <h2 className="text-2xl font-bold text-white">KYC Details</h2>
+    <div className="panel">
+      <div className="panel-head">
+        <h2 className="detail-section-title">KYC Details</h2>
       </div>
-      <div className="p-6 space-y-4">
+      <div className="detail-grid">
         <div className="h-6 bg-gray-300 rounded w-1/3 animate-pulse"></div>
         <div className="h-6 bg-gray-300 rounded w-1/2 animate-pulse"></div>
         <div className="h-6 bg-gray-300 rounded w-2/3 animate-pulse"></div>
@@ -99,9 +101,9 @@ const UserDetailItem = ({
   registrationStatus,
   kycStatus,
   link
-}: any) => {
+}: { label: string; value?: React.ReactNode; registrationStatus?: boolean; kycStatus?: boolean; link?: string }) => {
   return (
-    <div className="flex flex-col sm:flex-row sm:justify-between">
+    <div className="detail-field">
       <span className="text-gray-500 font-medium">{label}</span>
       {registrationStatus ? (
         <StatusPill
@@ -140,6 +142,7 @@ export const ManageUser: React.FC = () => {
   const {
     data: user_data,
     refetch,
+    isError: userError,
     isLoading: isLoadingUser
   } = useQuery({
     queryKey: ["getUserById"],
@@ -167,7 +170,7 @@ export const ManageUser: React.FC = () => {
 
   React.useEffect(() => {
     refetch();
-  }, [pageNumber]);
+  }, [pageNumber, refetch]);
 
   const onManageUser = useMutation({
     mutationKey: ["manageUser"],
@@ -206,8 +209,10 @@ export const ManageUser: React.FC = () => {
   // const userProperties: IPropertyData[] =
   //   (user_properties && user_properties?.content) || [];
 
+  if (userError) return <QueryError onRetry={() => void refetch()} />;
+
   return (
-    <div className="container mx-auto p-4">
+    <div className="manage-user-page"><PageTitle title="Manage User" subtitle="Review account details, identity information and access." />
       <div className="flex flex-wrap justify-between items-center mb-6 gap-6">
         <div className="flex flex-col lg:flex-row gap-2 lg:items-center flex-wrap">
           <Button
@@ -238,13 +243,13 @@ export const ManageUser: React.FC = () => {
             {user?.active ? (
               <Button
                 onClick={() => setIsModalOpen(true)}
-                className="!bg-red-600 !text-white !px-4 !py-2 !rounded-lg !font-semibold !normal-case">
+                className="!bg-[#f8eae6] !text-[#b7654d] !px-4 !py-2 !rounded-lg !font-semibold !normal-case">
                 Deactivate User
               </Button>
             ) : (
               <Button
                 onClick={() => setIsModalOpen(true)}
-                className="!bg-green-600 !text-white !px-4 !py-2 !rounded-lg !font-semibold !normal-case">
+                className="!bg-[#eaf4ec] !text-[#398057] !px-4 !py-2 !rounded-lg !font-semibold !normal-case">
                 Activate User
               </Button>
             )}
@@ -323,16 +328,16 @@ export const ManageUser: React.FC = () => {
       {isLoadingUser ? (
         <SkeletonLoader />
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 md:p-6 md:border rounded-lg">
+        <div className="two-col">
           {/* User Details Card */}
-          <div className="bg-white rounded-xl shadow-md overflow-hidden transition-all duration-300 hover:shadow-lg">
-            <div className="bg-gradient-to-r from-blue-500 to-indigo-600 p-4">
-              <h2 className="text-2xl font-bold text-white">User Details</h2>
+          <div className="panel">
+            <div className="panel-head">
+              <h2 className="detail-section-title">User Details</h2>
             </div>
-            <div className="p-6 space-y-4">
+            <div className="detail-grid">
               <UserDetailItem
                 label="Name"
-                value={`${user?.firstName} ${user?.middleName} ${user?.lastName}`}
+                value={[user?.firstName, user?.middleName, user?.lastName].filter(Boolean).join(" ")}
               />
               <UserDetailItem label="Gender" value={user?.gender} />
               <UserDetailItem label="Email" value={user?.email} />
@@ -355,11 +360,11 @@ export const ManageUser: React.FC = () => {
           </div>
 
           {/* KYC Details Card */}
-          <div className="bg-white rounded-xl shadow-md overflow-hidden transition-all duration-300 hover:shadow-lg">
-            <div className="bg-gradient-to-r from-green-500 to-teal-600 p-4">
-              <h2 className="text-2xl font-bold text-white">KYC Details</h2>
+          <div className="panel">
+            <div className="panel-head">
+              <h2 className="detail-section-title">KYC Details</h2>
             </div>
-            <div className="p-6 space-y-4">
+            <div className="detail-grid">
               <UserDetailItem label="ID Type" value={user?.idType || "-"} />
               <UserDetailItem label="ID Number" value={user?.idNumber || "-"} />
               <UserDetailItem

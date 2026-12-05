@@ -1,7 +1,9 @@
+import type {} from "@mui/x-date-pickers/AdapterDayjs";
+import { Dayjs } from "dayjs";
 import * as React from "react";
 import { InputBox } from "./date.styles";
 import { useField } from "formik";
-import { DateTimePicker } from "@mui/x-date-pickers";
+import { DateTimePicker, DateTimePickerProps } from "@mui/x-date-pickers";
 import { FormHelperText } from "@mui/material";
 import { BsCalendar2Date } from "react-icons/bs";
 
@@ -13,9 +15,9 @@ interface CustomInputProps {
   isLabelAtTop?: boolean;
   fullWidth?: boolean;
   variant?: string;
-  onChange: any;
-  value: any;
-  onBlur: any;
+  onChange: DateTimePickerProps<Dayjs>["onChange"];
+  value: Dayjs | null;
+  onBlur: React.FocusEventHandler<HTMLInputElement>;
   disabled?: boolean;
 }
 
@@ -26,6 +28,7 @@ export const PyDate: React.FC<CustomInputProps> = ({
   isLabelAtTop = true,
   ...props
 }) => {
+  void variant;
   const [field, meta] = useField(name);
 
   return (

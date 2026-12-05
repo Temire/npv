@@ -40,8 +40,12 @@ export const StatusPill: React.FC<StatusPillProps> = ({ type, status }) => {
 
   const { bg, text } = getColor(type, status);
 
+  // A record can reach the admin without a status set. toSentenceCase returns "" for a missing
+  // value, which rendered as a blank grey pill that told the administrator nothing at all.
+  const label = toSentenceCase(status) || "Not provided";
+
   const chipProps: ChipProps = {
-    label: toSentenceCase(status),
+    label,
     sx: {
       backgroundColor: bg,
       color: text,

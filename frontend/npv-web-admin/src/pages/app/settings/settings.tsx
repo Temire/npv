@@ -1,43 +1,12 @@
-import React from "react";
+
+import { useState } from "react";
 import { PageTitle } from "../../../components";
-import { NpvTabs } from "../../../components/tabs/npvTabs";
-import { Tab } from "@mui/material";
 import { ChangePassword, Profile } from "./components";
-
+import { SupportSettings } from "./components/support-settings";
+import { useAuth } from "../../../context/auth-context";
 export const Settings = () => {
-  const [settingsView, setSettingsView] = React.useState("Profile");
-
-  const handleChange = (_event: React.SyntheticEvent, newValue: string) => {
-    setSettingsView(newValue);
-  };
-  return (
-    <section>
-      <PageTitle title="Settings" subtitle="Manage your account settings" />
-
-      <div className="my-12">
-        <div>
-          <NpvTabs
-            value={settingsView}
-            handleChange={handleChange}
-            label={"Settings"}>
-            <Tab value={"Profile"} label="Profile" />
-            <Tab value={"ChangePassword"} label="Change Password" />
-          </NpvTabs>
-        </div>
-
-        <div className="mt-6">
-          {settingsView === "Profile" && (
-            <section>
-              <Profile />
-            </section>
-          )}
-          {settingsView === "ChangePassword" && (
-            <section>
-              <ChangePassword />
-            </section>
-          )}
-        </div>
-      </div>
-    </section>
-  );
+ const { roles } = useAuth();
+ const canConfigureSupport = roles.includes("SUPER_ADMIN");
+ const [view,setView]=useState("Profile");
+ return <section><PageTitle title="Settings" subtitle="Manage your administrator account settings." /><div className="settings-layout"><nav className="settings-nav" aria-label="Account settings">{["Profile","Change Password", ...(canConfigureSupport ? ["Support settings"] : [])].map(label=><button key={label} className={view===label ? "chosen" : ""} onClick={()=>setView(label)}>{label}</button>)}</nav><section className="panel">{view==="Profile" ? <Profile /> : view === "Support settings" && canConfigureSupport ? <SupportSettings /> : <ChangePassword />}</section></div></section>;
 };

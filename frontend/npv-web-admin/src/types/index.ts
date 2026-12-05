@@ -143,6 +143,8 @@ export type ColorMap = {
 // };
 
 export interface SubscriptionPlan {
+  cycleId?: number;
+  id?: number;
   name?: string;
   description?: string;
   amount?: number;

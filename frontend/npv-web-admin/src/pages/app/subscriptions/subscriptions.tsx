@@ -1,3 +1,6 @@
+import { Refunds } from "./refunds";
+import { QueryError } from "../../../components/query-error";
+import { AxiosError } from "axios";
 import * as React from "react";
 import {
   EmptyState,
@@ -39,8 +42,8 @@ export const Subscriptions: React.FC = () => {
   const [pageSize] = React.useState(100);
   const [pageNumber] = React.useState(1);
   const [openModal, setOpenModal] = React.useState(false);
-  const [openDeleteModal, setOpenDeleteModal] = React.useState<any>(null);
-  const [openEditModal, setOpenEditModal] = React.useState<any>(null);
+  const [openDeleteModal, setOpenDeleteModal] = React.useState<SubscriptionPlan | null>(null);
+  const [openEditModal, setOpenEditModal] = React.useState<SubscriptionPlan | null>(null);
 
   const [initialValues] = React.useState<SubscriptionPlan>({
     name: "",
@@ -54,6 +57,7 @@ export const Subscriptions: React.FC = () => {
     data: sub_plans,
     isLoading: plans_isLoading,
     refetch,
+    isError,
     isSuccess
   } = useQuery({
     queryKey: ["allPlans"],
@@ -73,9 +77,9 @@ export const Subscriptions: React.FC = () => {
         refetch();
       }, 2000);
     },
-    onError(error: any) {
+    onError(error: AxiosError<{ responseMessage: string }>) {
       console.log(error);
-      toast.error(error?.response?.data?.responseMessage);
+      toast.error(error?.response?.data?.responseMessage ?? "Request failed. Please try again.");
     }
   });
 
@@ -91,9 +95,9 @@ export const Subscriptions: React.FC = () => {
         refetch();
       }, 2000);
     },
-    onError(error: any) {
+    onError(error: AxiosError<{ responseMessage: string }>) {
       console.log(error);
-      toast.error(error?.response?.data?.responseMessage);
+      toast.error(error?.response?.data?.responseMessage ?? "Request failed. Please try again.");
     }
   });
 
@@ -109,20 +113,18 @@ export const Subscriptions: React.FC = () => {
         refetch();
       }, 2000);
     },
-    onError(error: any) {
+    onError(error: AxiosError<{ responseMessage: string }>) {
       console.log(error);
-      toast.error(error?.response?.data?.responseMessage);
+      toast.error(error?.response?.data?.responseMessage ?? "Request failed. Please try again.");
     }
   });
 
   const handleCreatePlan = (values: SubscriptionPlan) => {
     onCreatePlan.mutate(values);
-    console.log(values);
   };
 
   const handleUpdatePlan = (values: SubscriptionPlan) => {
     onUpdatePlan.mutate({ ...values, planId: openEditModal?.id });
-    console.log(values);
   };
 
   const handleDeletePlan = () => {
@@ -144,13 +146,14 @@ export const Subscriptions: React.FC = () => {
     <section>
       <div className="flex flex-wrap justify-between gap-6 items-center mb-6 lg:mb-10">
         <div className="flex gap-2 items-center">
-          <p className="font-bold text-[30px]">Subscription plans</p>
+          <div className="npv-admin-heading"><span className="npv-admin-eyebrow">PLATFORM CONFIGURATION</span><h1>Subscriptions</h1><p>Create, update and remove subscription plans.</p></div>
         </div>
         <NpvButton click={() => setOpenModal(true)}>
           <FaPlus /> Add plan
         </NpvButton>
       </div>
 
+      {isError && <QueryError onRetry={() => void refetch()} />}
       <>
         {plans_isLoading && (
           <>
@@ -189,7 +192,7 @@ export const Subscriptions: React.FC = () => {
           />
         ) : (
           <div className="">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 3xl:grid-cols-4 gap-4 lg:gap-8">
+            <div className="plan-grid">
               {subPlans?.map((plan: SubscriptionPlan, idx: number) => (
                 <div className="w-full" key={idx}>
                   <SubscriptionCard
@@ -435,6 +438,7 @@ export const Subscriptions: React.FC = () => {
         </NpvDialog>
       )}
 
+      <Refunds />
       {/* Delete */}
       <Modal
         open={!!openDeleteModal}

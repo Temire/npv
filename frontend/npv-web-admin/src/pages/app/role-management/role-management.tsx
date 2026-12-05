@@ -1,3 +1,5 @@
+import { ListFilters } from "../../../components/list-filters";
+import { QueryError } from "../../../components/query-error";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { GridColDef } from "@mui/x-data-grid";
 import * as React from "react";
@@ -16,8 +18,7 @@ import {
 import { Formik } from "formik";
 import * as Yup from "yup";
 import toast from "react-hot-toast";
-import { Alert } from "@mui/material";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { createAdmin, getAllAdminUsers } from "../../../services";
 import { dialCodes, genders, roles } from "../../../config";
 import { AdminActionCell, RolePill } from "./components";
@@ -62,6 +63,7 @@ const validationSchema = Yup.object().shape({
 export const RoleManagement = () => {
   const [pageSize, setPageSize] = React.useState(10);
   const [pageNumber, setPageNumber] = React.useState(1);
+  const [filters, setFilters] = React.useState({ query: "", value: "" });
   const [openModal, setOpenModal] = React.useState(false);
   // const [showPassword, setShowPassword] = React.useState<PasswordVisibility>({
   //   password: false,
@@ -82,10 +84,12 @@ export const RoleManagement = () => {
   const {
     data: admin_users,
     isLoading: admin_users_isLoading,
+    isError,
     refetch
   } = useQuery({
-    queryKey: ["allAdminUsers"],
-    queryFn: () => getAllAdminUsers({ pageSize, pageNumber: pageNumber - 1 })
+    placeholderData: keepPreviousData,
+    queryKey: ["allAdminUsers", pageSize, pageNumber, filters],
+    queryFn: () => getAllAdminUsers({ pageSize, query: filters.query || undefined, role: filters.value || undefined, pageNumber: pageNumber - 1 })
   });
   const onCreateAdmin = useMutation({
     mutationKey: ["createAdminUser"],
@@ -115,7 +119,7 @@ export const RoleManagement = () => {
     {
       field: "name",
       headerName: "Admin name",
-      minWidth: 250,
+      minWidth: 170, flex: 1,
       renderCell: (params) => (
         <p className="!normal-case font-semibold">
           {`${params.row?.firstName} ${params.row?.lastName}`}
@@ -125,7 +129,7 @@ export const RoleManagement = () => {
     {
       field: "email",
       headerName: "Email",
-      minWidth: 250,
+      minWidth: 170, flex: 1,
       renderCell: (params) => (
         <p className="!normal-case font-normal underline">
           {params.row?.email || "-"}
@@ -135,14 +139,14 @@ export const RoleManagement = () => {
     {
       field: "roles",
       headerName: "Role",
-      minWidth: 200,
+      minWidth: 130, flex: 1,
       renderCell: (params) => <RolePill role={params.row?.role} />
     },
     {
       field: "active",
       headerName: " Status",
       resizable: false,
-      minWidth: 200,
+      minWidth: 130, flex: 1,
       renderCell: (params) => (
         <StatusPill
           type="active"
@@ -165,7 +169,6 @@ export const RoleManagement = () => {
 
   const handleCreateAdminUser = (values: IUserIdentityDetails) => {
     onCreateAdmin.mutate(values);
-    console.log(values);
   };
 
   // const togglePassword = (name: keyof PasswordVisibility) => {
@@ -186,7 +189,7 @@ export const RoleManagement = () => {
     <section>
       <div className="flex flex-wrap justify-between gap-6 items-center mb-6 lg:mb-10">
         <div className="flex gap-2 items-center">
-          <p className="font-bold text-[30px]">Manage admin roles</p>
+          <div><div className="eyebrow">ACCESS CONTROL</div><h1 className="template-page-title">Role Management</h1><p className="muted-text">Manage administrator accounts, assigned roles and active status.</p></div>
           {/* <p className="px-2 py-1 rounded-[4px] font-semibold text-[13px] text-[#1A9882] bg-[#E9FAF7] w-fit ">
             {propertiesCount}+ available
           </p> */}
@@ -195,14 +198,16 @@ export const RoleManagement = () => {
           <FaPlus /> Add admin user
         </NpvButton>
       </div>
-      <Alert severity="info" className="!mb-8">
-        Accounts are created with a default password of "Pass1234". Admin users
-        can go ahead to change it after logging in.
-      </Alert>
-      <div className="border rounded-[8px] p-4">
-        <div style={{ height: 650, width: "100%" }}>
+
+      {isError && <QueryError onRetry={() => void refetch()} />}
+      <div className="panel">
+        <ListFilters label="Role" 
+        options={[{"value": "SUPER_ADMIN", "label": "Super Admin"}, {"value": "ADMIN_USER_MGT", "label": "Admin User Mgt"}, {"value": "ADMIN_PROPERTY_MGT", "label": "Admin Property Mgt"}, {"value": "ADMIN_SUBSCRIPTION_MGT", "label": "Admin Subscription Mgt"}]}
+        onApply={(query, value) => { setFilters({ query, value }); setPageNumber(1); }} />
+        <div className="panel-head"><h2>Administrator users</h2></div>
+        <div style={{ width: "100%" }}>
           <NpvTable
-            height={"650px"}
+            height={`${Math.max(240, Math.min(pageSize, adminUserData.length) * 52 + 112)}px`}
             columns={TableHeader}
             rows={adminUserData}
             loading={admin_users_isLoading}
@@ -212,6 +217,7 @@ export const RoleManagement = () => {
             setPageNumber={setPageNumber}
             rowCount={adminUsersCount}
             autoRowHeight={false}
+            mobileFields={["name", "roles", "action"]}
           />
         </div>
       </div>
@@ -235,10 +241,6 @@ export const RoleManagement = () => {
             );
 
             fullPhoneNumber.replace("+", "");
-
-            console.log(fullPhoneNumber);
-
-            console.log(values);
 
             const payload = { ...values, phone: fullPhoneNumber };
             handleCreateAdminUser(payload);

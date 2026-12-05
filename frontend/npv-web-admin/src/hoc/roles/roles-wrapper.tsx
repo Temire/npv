@@ -24,7 +24,7 @@ export const withAuthorization =
       if (userRole === undefined || userRole === null) {
         if (failed) return <div role="alert" className="p-6">Could not load your admin profile. <button className="underline" onClick={() => retry()}>Retry</button></div>;
         if (loading) return <div role="status" className="p-6">Loading your admin profile...</div>;
-        return <div role="alert" className="p-6">Your admin profile is unavailable. Please sign in again.</div>;
+        return <Navigate to={UNAUTHORIZED_URL} replace />;
       }
       if (allowedRoles.includes(userRole)) return <WrappedComponent {...props} />;
       return <Navigate to={UNAUTHORIZED_URL} replace />;

@@ -1,4 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { ListFilters } from "../../../components/list-filters";
+import { QueryError } from "../../../components/query-error";
+import { PageTitle } from "../../../components/page-title";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getAllUsers } from "../../../services";
 import { GridColDef } from "@mui/x-data-grid";
 import { NpvTable, StatusPill } from "../../../components";
@@ -9,18 +12,19 @@ import * as React from "react";
 export const UserManagement = () => {
   const [pageSize, setPageSize] = React.useState(10);
   const [pageNumber, setPageNumber] = React.useState(1);
+  const [filters, setFilters] = React.useState({ query: "", value: "" });
   const {
     data: all_users,
     isLoading: users_isLoading,
+    isError,
     refetch
   } = useQuery({
-    queryKey: ["allUsers"],
-    queryFn: () => getAllUsers({ pageSize, pageNumber: pageNumber - 1 })
+    placeholderData: keepPreviousData,
+    queryKey: ["allUsers", pageSize, pageNumber, filters],
+    queryFn: () => getAllUsers({ pageSize, query: filters.query || undefined, active: filters.value === "" ? undefined : filters.value === "true", pageNumber: pageNumber - 1 })
   });
 
-  React.useEffect(() => {
-    refetch();
-  }, [pageSize, pageNumber]);
+
 
   const TableHeader: GridColDef[] = [
     {
@@ -31,7 +35,7 @@ export const UserManagement = () => {
     {
       field: "name",
       headerName: "Name",
-      minWidth: 300,
+      minWidth: 180,
       // maxWidth: 350,
       flex: 1,
       renderCell: (params) => (
@@ -43,7 +47,7 @@ export const UserManagement = () => {
     {
       field: "email",
       headerName: "Email",
-      minWidth: 300,
+      minWidth: 180,
       // maxWidth: 300,
       flex: 1,
       renderCell: (params) => (
@@ -75,7 +79,7 @@ export const UserManagement = () => {
       field: "kycStatus",
       headerName: "KYC Status",
       resizable: false,
-      minWidth: 200,
+      minWidth: 140,
       renderCell: (params) => (
         <StatusPill type="kyc" status={params.value as KYCStatus} />
       )
@@ -84,7 +88,7 @@ export const UserManagement = () => {
       field: "active",
       headerName: "Active Status",
       resizable: false,
-      minWidth: 200,
+      minWidth: 140,
       renderCell: (params) =>
         params.value ? (
           <StatusPill type="active" status={"ACTIVE" as ActiveStatus} />
@@ -109,19 +113,15 @@ export const UserManagement = () => {
   // console.log(userData);
   return (
     <section>
-      <div className="flex flex-wrap justify-between gap-6 items-center mb-6">
-        <div className="flex gap-2 items-center">
-          <p className="font-bold text-[30px]">All Users</p>
-          <p className="px-2 py-1 rounded-[4px] font-semibold text-[13px] text-[#1A9882] bg-[#E9FAF7] w-fit ">
-            {usersCount} users
-          </p>
-        </div>
-      </div>
-
-      <div className="border rounded-[8px] p-4">
-        <div style={{ height: 650, width: "100%" }}>
+      <PageTitle title="User Management" subtitle="View and manage registered user accounts." />
+      {isError && <QueryError onRetry={() => void refetch()} />}
+      <div className="panel">
+        <ListFilters label="Account status" 
+        options={[{"value": "true", "label": "Active"}, {"value": "false", "label": "Inactive"}]}
+        onApply={(query, value) => { setFilters({ query, value }); setPageNumber(1); }} />
+        <div style={{ width: "100%" }}>
           <NpvTable
-            height={"650px"}
+            height="auto"
             columns={TableHeader}
             rows={userData}
             loading={users_isLoading}
@@ -131,6 +131,7 @@ export const UserManagement = () => {
             setPageNumber={setPageNumber}
             rowCount={usersCount}
             autoRowHeight={false}
+            mobileFields={["name", "active", "action"]}
           />
         </div>
       </div>

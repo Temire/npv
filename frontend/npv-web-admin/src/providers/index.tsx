@@ -1,1 +1,1 @@
-export * from "./provider";
+export { Provider } from "./provider";

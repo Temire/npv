@@ -1,4 +1,4 @@
-export const toBase64 = (file: any) => {
+export const toBase64 = (file: Blob) => {
   const reader = new FileReader();
   reader.onload = () => {};
   return reader.readAsDataURL(file);

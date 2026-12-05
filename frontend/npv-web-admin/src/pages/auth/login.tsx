@@ -1,15 +1,16 @@
+import { AxiosError } from "axios";
 import { Formik } from "formik";
 import * as React from "react";
 import * as Yup from "yup";
 import { NpvInput } from "../../components/inputs";
-import { DASHBOARD_URL } from "../../utils/routes.url";
+import { DASHBOARD_URL, FORGOT_PASSWORD_URL } from "../../utils/routes.url";
 import { useNavigate } from "react-router-dom";
 import { useUser, useAuth } from "../../context";
 import { NpvButton } from "../../components";
 import { useMutation } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { adminLogin } from "../../services";
-import { IconButton } from "@mui/material";
+import { Button, IconButton, Checkbox, FormControlLabel } from "@mui/material";
 import { FaEye, FaEyeSlash } from "react-icons/fa6";
 
 interface IUserIdentityDetails {
@@ -21,6 +22,7 @@ interface IUserIdentityDetails {
   phone?: string;
   password?: string;
   confirmPassword?: string;
+  rememberMe?: boolean;
 }
 
 const loginValidationSchema = Yup.object().shape({
@@ -36,26 +38,24 @@ export const Login = () => {
   const [showPassword, setShowPassword] = React.useState<boolean>(false);
   const [initialLoginValues] = React.useState<IUserIdentityDetails>({
     email: "",
-    password: ""
+    password: "",
+    rememberMe: false
   });
 
   React.useEffect(() => {
     if (isLoggedIn) {
       navigate(DASHBOARD_URL);
     }
-  }, [isLoggedIn]);
+  }, [isLoggedIn, navigate]);
 
   const onLoginUser = useMutation({
     mutationKey: ["userLogin"],
     mutationFn: adminLogin,
     onSuccess(data) {
-      console.log(data);
       setUser(data?.user);
       localStorage.setItem("Us_d", JSON.stringify(data?.user));
 
       const jwtToken = data?.jwt?.token;
-
-      console.log(jwtToken);
 
       setToken(jwtToken);
 
@@ -63,9 +63,8 @@ export const Login = () => {
 
       navigate(DASHBOARD_URL);
     },
-    onError(error: any) {
-      console.log(error);
-      toast.error(error.response?.data?.responseMessage);
+    onError(error: AxiosError<{ responseMessage: string }>) {
+      toast.error(error.response?.data?.responseMessage ?? "Unable to log in. Please try again.");
     }
   });
 
@@ -75,9 +74,9 @@ export const Login = () => {
     onLoginUser.mutate(formattedPayload);
   };
 
-  // const goToForgotPassword = () => {
-  //   // navigate(FORGOT_PASSWORD_URL);
-  // };
+  const goToForgotPassword = () => {
+    navigate(FORGOT_PASSWORD_URL);
+  };
 
   const togglePassword = () => {
     setShowPassword(!showPassword);
@@ -93,30 +92,29 @@ export const Login = () => {
               validationSchema={loginValidationSchema}
               onSubmit={async (values) => {
                 handleLoginUser(values);
-                console.log(values);
               }}>
               {({
                 handleBlur,
                 handleSubmit,
                 handleChange,
-                values: { email, password }
+                values: { email, password, rememberMe }
               }) => (
                 <form onSubmit={handleSubmit}>
-                  <div className="mb-10 text-center">
-                    <h2 className="text-[40px] font-semibold text-npv_bold mb-2">
-                      Login
+                  <div className="npv-admin-auth-heading">
+                    <h2 className="text-[28px] font-semibold text-npv_bold mb-2">
+                      Welcome back
                     </h2>
-                    <p className="font-normal text-[#313131] text-[16px]">
-                      Login to access your vault
+                    <p className="font-normal text-[#617166] text-[12px]">
+                      Sign in to your Nigeria Property Vault workspace.
                     </p>
                   </div>
-                  <div className="flex flex-col gap-4">
+                  <div className="npv-admin-auth-fields flex flex-col gap-4">
                     <NpvInput
                       fullWidth
-                      label="Email"
+                      label="Email address"
                       type="text"
                       name="email"
-                      placeholder="example@email.com"
+                      placeholder="Enter email address"
                       value={email}
                       onChange={handleChange}
                       onBlur={handleBlur}
@@ -126,7 +124,7 @@ export const Login = () => {
                       label="Password"
                       type={showPassword ? "text" : "password"}
                       name="password"
-                      placeholder="Password"
+                      placeholder="Enter password"
                       value={password}
                       onChange={handleChange}
                       onBlur={handleBlur}
@@ -145,22 +143,16 @@ export const Login = () => {
                       }
                     />
                   </div>
-                  {/* <div className="flex justify-between items-center mb-10">
-                    <FormControlLabel
-                      control={<Checkbox />}
-                      label={
-                        <p className="text-[14px] font-medium text-[#313131]">
-                          Remember me
-                        </p>
-                      }
-                    />
+                  <FormControlLabel control={<Checkbox name="rememberMe" checked={!!rememberMe} onChange={handleChange} />} label="Keep me signed in on this device for 30 days" />
+
+                  <div className="flex justify-end mt-4">
                     <Button
                       variant="text"
-                      className="!text-[#FF8682] !normal-case !text-[14px] !font-medium !font-montserrat"
+                      className="!normal-case !text-[14px] !font-medium !font-montserrat"
                       onClick={goToForgotPassword}>
-                      Forgot Password?
+                      Forgot password?
                     </Button>
-                  </div> */}
+                  </div>
 
                   <NpvButton
                     isFullWidth
@@ -168,7 +160,7 @@ export const Login = () => {
                     extraClass="!w-full !mt-10"
                     isDisabled={onLoginUser.isPending}
                     loading={onLoginUser.isPending}>
-                    Login
+                    Sign in
                   </NpvButton>
                 </form>
               )}
