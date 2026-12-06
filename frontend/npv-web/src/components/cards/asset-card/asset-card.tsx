@@ -6,7 +6,8 @@ import {
   IPropertyData,
   IPropertyDataDefault,
 } from "../../../types";
-import { SETTINGS_URL, VIEW_ASSET_URL } from "../../../utils";
+import { formatImageUrl, SETTINGS_URL, VIEW_ASSET_URL } from "../../../utils";
+import { StoredImage } from "../../../components/stored-image";
 
 export const AssetCard = ({
   pageView,
@@ -36,7 +37,7 @@ export const AssetCard = ({
   if (!isDefaultAsset(asset)) {
 
     return <article className="property-card">
-      {asset.mainPropertyImageUrl ? <img className="property-photo" style={{width:"100%",objectFit:"cover"}} src={asset.mainPropertyImageUrl} alt={asset.title || "Property"} /> : <div className="property-photo" />}
+      {asset.mainPropertyImageUrl ? <StoredImage className="property-photo" style={{width:"100%",objectFit:"cover"}} src={formatImageUrl(asset.mainPropertyImageUrl)} alt={asset.title || "Property"} /> : <div className="property-photo" />}
       <div className="property-info">{pageView === "my-assets" && <span className={asset.approvalStatus === "APPROVED" ? "status approved" : "status pending"}>{asset.approvalStatus?.replace(/_/g," ").toLowerCase() || "Pending"}</span>}
         <h3>{asset.title}</h3><p>{asset.propertyAddress}</p><div className="property-meta"><span>{asset.propertyType}{documents != null ? " · "+documents+" documents" : ""}</span><button onClick={viewProperty}>View details →</button></div>
       </div>

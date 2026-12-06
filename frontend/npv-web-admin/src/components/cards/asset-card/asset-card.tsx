@@ -5,7 +5,8 @@ import { generatePath, useNavigate } from "react-router-dom";
 import { ApprovalStatus, IPropertyData } from "../../../types";
 // import { VIEW_ASSET_URL } from "../../../utils";
 import { StatusChip } from "./status-chip";
-import { MANAGE_PROPERTY_URL } from "../../../utils";
+import { formatImageUrl, MANAGE_PROPERTY_URL } from "../../../utils";
+import { StoredImage } from "../../stored-image";
 
 export const AssetCard = ({
   asset,
@@ -25,8 +26,6 @@ export const AssetCard = ({
     }
   };
 
-  console.log(asset);
-
   return (
     <div className="border rounded-[12px] overflow-hidden transition-transform duration-300 hover:scale105 relative">
       {/* <Chip
@@ -44,8 +43,8 @@ export const AssetCard = ({
           <PhotoIcon className="w-5 text-gray-500" />
         </div>
       ) : (
-        <img
-          src={asset?.mainPropertyImageUrl}
+        <StoredImage
+          src={formatImageUrl(asset?.mainPropertyImageUrl)}
           alt={asset.title || "Property"}
           className="w-full h-48 object-cover"
         />

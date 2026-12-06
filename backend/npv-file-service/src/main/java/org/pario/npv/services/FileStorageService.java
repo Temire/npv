@@ -33,10 +33,11 @@ public class FileStorageService {
 
   @Autowired
   public FileStorageService(Environment env) {
-    this.fileStorageLocation = Paths.get(env.getProperty("app.cdn.dir", "/home/pario/cdn/"))
+    this.fileStorageLocation = Paths.get(env.getProperty("app.cdn.dir", System.getProperty("user.home") + "/.npv/cdn"))
         .toAbsolutePath().normalize();
     try {
       Files.createDirectories(this.fileStorageLocation);
+      if (!Files.isWritable(this.fileStorageLocation)) throw new IOException("Storage directory is not writable");
     } catch (Exception ex) {
       throw new RuntimeException("Could not create the directory where the uploaded files will be stored.", ex);
     }
@@ -70,7 +71,7 @@ public class FileStorageService {
       throw new IllegalArgumentException("The requested file was not found.");
     }
     long expires = System.currentTimeMillis() / 1000 + Math.max(1, Math.min(linkTtlSeconds, 600));
-    return fileFolderBaseUrl + "/" + fileName + "?expires=" + expires + "&signature=" + signDownload(fileName, expires);
+    return fileFolderBaseUrl.replaceAll("/+$", "") + "/" + fileName + "?expires=" + expires + "&signature=" + signDownload(fileName, expires);
   }
   private String signDownload(String fileName, long expires) {
     if (linkSigningSecret == null || linkSigningSecret.length() < 32) {

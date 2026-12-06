@@ -237,6 +237,17 @@ public class PropertyApi {
         return propertyService.verifyProperty(request);
     }
 
+    /**
+     * The boundary of a saved property and the boundaries of the registered properties it
+     * intersects, for the map shown to its owner and to a reviewer.
+     */
+    @GetMapping("/{id}/overlaps")
+    public ResponseEntity<org.pario.npv.api.response.PropertyOverlapResponse> getPropertyOverlaps(
+            @PathVariable Long id, Authentication authentication, @RequestHeader("Authorization") String authorization) {
+        requirePropertyOwnerOrAdmin(id, authentication, authorization);
+        return propertyService.findPropertyOverlaps(id, isAdmin(authentication));
+    }
+
     @GetMapping("/certificate/all")
     @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
     public ResponseEntity<Page<Certificate>> findAllByOrderByIdDesc(@RequestParam(defaultValue = "0") int pageNumber, @RequestParam(defaultValue = "20") int pageSize) {

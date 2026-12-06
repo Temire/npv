@@ -13,7 +13,7 @@ public class FileStorageService {
 
   @Autowired
   public FileStorageService(Environment env) {
-        Path fileStorageLocation = Paths.get(env.getProperty("app.cdn.dir", "/home/pario/cdn/"))
+        Path fileStorageLocation = Paths.get(env.getProperty("app.cdn.dir", System.getProperty("user.home") + "/.npv/cdn"))
                 .toAbsolutePath().normalize();
 
     try {

@@ -53,15 +53,7 @@ export const toSentenceCase = (str: unknown): string => {
     .join(" ");
 };
 
-export const formatImageUrl = (url?: string) => {
-  if (url) {
-    return url
-      .replace(":8593", "")
-      .replace("https:", "http:")
-      .replace("localhost", "http://161.35.9.144");
-  }
-  return "";
-};
+export const formatImageUrl = (url?: string) => url ?? "";
 
 export const getStatus = (status?: string) => {
   let status_colors = "";

@@ -1,11 +1,16 @@
 app:
   cdn:
-    dir: /home/pario/cdn/
+    # Browser origins allowed to embed a served file in a preview frame
+    # (Content-Security-Policy frame-ancestors). Set to the deployed app origins.
+    allowed-origins: ${CDN_ALLOWED_ORIGINS:http://localhost:5174,http://localhost:5175}
+    # Must be the same directory the file service writes uploads to (its app.cdn.dir).
+    # Created on start, so no manual provisioning is needed in a new environment.
+    dir: ${CDN_STORAGE_DIR:${user.home}/.npv/cdn}
     link-signing-secret: ${CDN_LINK_SIGNING_SECRET:}
 
 server:
   port: 8900
   compression:
     enabled: true
-    mime-types: mage/jpeg,image/png,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document
+    mime-types: image/jpeg,image/png,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document
     min-response-size: 1024

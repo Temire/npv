@@ -1,3 +1,4 @@
+import { StoredImage } from "../../../../components/stored-image";
 import { PageTitle } from "../../../../components/page-title";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import * as React from "react";
@@ -7,7 +8,7 @@ import { NpvTabs } from "../../../../components/tabs/npvTabs";
 import PropertyDetails from "./components/property-detalls";
 import { useParams, useNavigate, generatePath } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getPropertyCertificate, getPropertyCertificateContent, getPropertyDocuments, getPropertyReviewHistory, getSingleProperty, setPropertyPublicSearchConsent } from "../../../../services";
+import { getPropertyCertificate, getPropertyCertificateContent, getPropertyDocuments, getPropertyOverlaps, getPropertyReviewHistory, getSingleProperty, setPropertyPublicSearchConsent } from "../../../../services";
 import { FaArrowLeftLong, FaArrowRightLong } from "react-icons/fa6";
 import { useUser } from "../../../../context";
 import MapView from "./components/map-view";
@@ -72,6 +73,15 @@ const ViewAsset = () => {
         propertyId: propertyId,
       }),
     enabled: !!propertyId,
+  });
+
+  // Fetched with the map, not with the page: the boundary comparison is only needed once the
+  // owner asks to see it.
+  const { data: overlap_data } = useQuery({
+    queryKey: ["GetPropertyOverlaps", propertyId],
+    queryFn: () => getPropertyOverlaps({ propertyId }),
+    enabled: !!propertyId && currentView === "MapView",
+    retry: false,
   });
 
   const handleChange = (_event: React.SyntheticEvent, newValue: string) => {
@@ -169,6 +179,16 @@ const ViewAsset = () => {
 
   const propertyData = property_data && property_data;
   const documentsData = (documents_data && documents_data) || [];
+  // The boundary belongs to the survey plan. Taking the first document instead left the map
+  // empty whenever another document type happened to be returned first.
+  const surveyCoordinates =
+    overlap_data?.propertyCoordinates?.length
+      ? overlap_data.propertyCoordinates
+      : (documentsData.find(
+          (entry: any) =>
+            entry?.document?.documentType === "SURVEY_PLAN" &&
+            (entry?.coordinates?.length ?? 0) >= 3
+        )?.coordinates ?? []);
 
   return (
     <section className="property-detail-page">
@@ -192,7 +212,7 @@ const ViewAsset = () => {
               <div className="detail-images">
                 <div className="w-full border border-gray-300 bg-gray-50 h-[200px] lg:h-[400px] border-dashed lg:w-[calc(50%-12px)] rounded-[8px]">
                   {propertyData?.mainPropertyImageUrl ? (
-                    <img
+                    <StoredImage
                       src={formatImageUrl(propertyData?.mainPropertyImageUrl)}
                       className="w-full h-full object-cover rounded-[8px]"
                     />
@@ -206,7 +226,7 @@ const ViewAsset = () => {
                 <div className="flex flex-col gap-5 w-full lg:w-[calc(50%-12px)] h-[400px]">
                   <div className="w-full border border-gray-300 bg-gray-50 h-[calc(50%-10px)] border-dashed rounded-[8px]">
                     {propertyData?.propertyImageUrl1 ? (
-                      <img
+                      <StoredImage
                         src={formatImageUrl(propertyData?.propertyImageUrl1)}
                         className="w-full h-full object-cover rounded-[8px]"
                       />
@@ -218,7 +238,7 @@ const ViewAsset = () => {
                   </div>
                   <div className="w-full border border-gray-300 bg-gray-50 h-[calc(50%-10px)] border-dashed rounded-[8px]">
                     {propertyData?.propertyImageUrl2 ? (
-                      <img
+                      <StoredImage
                         src={formatImageUrl(propertyData?.propertyImageUrl2)}
                         className="w-full h-full object-cover rounded-[8px]"
                       />
@@ -256,7 +276,11 @@ const ViewAsset = () => {
                   {currentView === "MapView" && (
                     <section>
                       {propertyData && documentsData && (
-                        <MapView surveyData={documentsData[0]?.coordinates} />
+                        <MapView
+                          surveyData={surveyCoordinates}
+                          overlaps={overlap_data?.overlaps}
+                          overlapMessage={overlap_data?.message}
+                        />
                       )}
                     </section>
                   )}
