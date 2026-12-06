@@ -117,12 +117,7 @@ export function calculateCenter(
   };
 }
 
-export const formatImageUrl = (url?: string) => {
-  if (url) {
-    return url.replace(":8593", "").replace("https:", "http:");
-  }
-  return "";
-};
+export const formatImageUrl = (url?: string) => url ?? "";
 
 export const getPropertyTitle = (propertyTitle?: string) => {
   switch (propertyTitle) {

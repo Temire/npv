@@ -1,0 +1,11 @@
+/**
+ * Google Maps browser key.
+ *
+ * Supplied through the environment (VITE_GOOGLE_MAPS_KEY) and never committed. When it is absent
+ * the map says so rather than rendering an empty panel.
+ */
+export const GOOGLE_MAPS_API_KEY =
+  (import.meta.env.VITE_GOOGLE_MAPS_KEY as string | undefined)?.trim() ?? "";
+
+export const MAPS_KEY_MISSING_MESSAGE =
+  "Map unavailable: no Google Maps key is configured for this deployment (VITE_GOOGLE_MAPS_KEY).";

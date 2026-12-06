@@ -12,6 +12,7 @@ import org.pario.npv.api.response.PropertyAssetResponse;
 import org.pario.npv.api.response.PropertyListResponse;
 import org.pario.npv.api.response.PropertySubmissionResponse;
 import org.pario.npv.api.response.PropertyMinimalResponse;
+import org.pario.npv.api.response.PropertyOverlapResponse;
 import org.pario.npv.api.response.PropertyVerificationResponse;
 import org.pario.npv.client.user.User;
 import org.pario.npv.client.user.UserServiceClient;
@@ -227,6 +228,65 @@ public class PropertyService {
                         .overlapCoordinates(overlapCoordinates)
                 .build());
 
+    }
+
+    /**
+     * Answers the survey boundary of a saved property and the boundaries it intersects.
+     *
+     * <p>The overlap check runs against stored geometry, so the property's own documents have to
+     * be excluded: a saved polygon always intersects itself. Identity of the other parcel is
+     * filled in only when the caller is a reviewer.
+     */
+    public ResponseEntity<PropertyOverlapResponse> findPropertyOverlaps(long propertyId, boolean includeIdentity) {
+        PropertyAsset asset = propertyAssets.findById(propertyId)
+                .orElseThrow(() -> new ItemNotFoundException("No asset found with that id!!"));
+        List<Document> propertyDocuments = documents.findByPropertyAssetId(propertyId);
+        Set<Long> ownDocumentIds = new HashSet<>();
+        List<Coordinates> boundary = new ArrayList<>();
+        for (Document document : propertyDocuments) {
+            ownDocumentIds.add(document.getId());
+            if (DocumentType.SURVEY_PLAN.equals(document.getDocumentType()) && boundary.size() < 3) {
+                List<Coordinates> coordinates = coordinatesRepo.findByDocumentId(document.getId());
+                if (coordinates.size() >= 3) boundary = coordinates;
+            }
+        }
+
+        if (boundary.size() < 3) {
+            return ResponseEntity.ok(PropertyOverlapResponse.builder()
+                    .propertyId(asset.getId())
+                    .message("This property has no survey coordinates, so its boundary cannot be mapped.")
+                    .propertyCoordinates(List.of())
+                    .overlaps(List.of())
+                    .build());
+        }
+
+        List<PropertyOverlapResponse.Overlap> overlaps = new ArrayList<>();
+        for (GeomDatum datum : findOverlaps(boundary)) {
+            if (ownDocumentIds.contains(datum.getDocumentId())) continue;
+            Optional<Document> neighbourDocument = documents.findById(datum.getDocumentId());
+            if (neighbourDocument.isEmpty() || neighbourDocument.get().getPropertyAssetId() == propertyId) continue;
+            List<Coordinates> coordinates = coordinatesRepo.findByDocumentId(datum.getDocumentId());
+            if (coordinates.size() < 3) continue;
+            PropertyOverlapResponse.Overlap.OverlapBuilder overlap = PropertyOverlapResponse.Overlap.builder()
+                    .coordinates(PropertyOverlapResponse.Point.of(coordinates));
+            if (includeIdentity) {
+                long neighbourPropertyId = neighbourDocument.get().getPropertyAssetId();
+                overlap.propertyId(neighbourPropertyId);
+                propertyAssets.findById(neighbourPropertyId).ifPresent(neighbour -> overlap
+                        .title(neighbour.getTitle())
+                        .approvalStatus(neighbour.getApprovalStatus() == null ? null : neighbour.getApprovalStatus().name()));
+            }
+            overlaps.add(overlap.build());
+        }
+
+        return ResponseEntity.ok(PropertyOverlapResponse.builder()
+                .propertyId(asset.getId())
+                .message(overlaps.isEmpty()
+                        ? "No overlap found with another registered property."
+                        : "%s overlap(s) found with already registered properties.".formatted(overlaps.size()))
+                .propertyCoordinates(PropertyOverlapResponse.Point.of(boundary))
+                .overlaps(overlaps)
+                .build());
     }
 
     public List<GeomDatum> findOverlaps(List<Coordinates> inputCoords) {

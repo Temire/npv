@@ -1,3 +1,5 @@
+import { StoredPdf } from "../../../../../components/stored-pdf";
+import { StoredImage } from "../../../../../components/stored-image";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Alert, Button, Chip, IconButton } from "@mui/material";
 import * as React from "react";
@@ -5,7 +7,9 @@ import * as React from "react";
 import { NpvDialog } from "../../../../../components/dialog/npv-dialog";
 import { NpvButton, NpvInput } from "../../../../../components";
 import { useMutation } from "@tanstack/react-query";
-import { uploadFile } from "../../../../../services";
+import { uploadFile, verifyProperty } from "../../../../../services";
+import { OverlapAlertModal } from "../../../data-portal/components/overlap-alert-modal";
+import { OverlapMapModal } from "../../../data-portal/components/overlap-map-modal";
 import toast from "react-hot-toast";
 import { IPropertyData } from "../../../../../types";
 import { FieldArray, Formik } from "formik";
@@ -21,7 +25,7 @@ import coo_sample from "../../../../../assets/images/samples/coo.png";
 import cos_sample from "../../../../../assets/images/samples/cos.png";
 import { formatImageUrl } from "../../../../../utils";
 // import { Document, Page } from "react-pdf";
-import { Worker, Viewer, SpecialZoomLevel } from "@react-pdf-viewer/core";
+import { Worker, SpecialZoomLevel } from "@react-pdf-viewer/core";
 import "@react-pdf-viewer/core/lib/styles/index.css";
 
 interface IUploadDocumentsProps {
@@ -228,6 +232,51 @@ export const UploadDocuments = ({
   const [selectedDocument, setSelectedDocument] = React.useState<any | null>(
     null
   );
+  // Overlap state for the submitted survey plan: an owner is told at submission time when the
+  // boundary they entered sits on top of a property that is already registered, and can see it.
+  const [showOverlapAlert, setShowOverlapAlert] = React.useState(false);
+  const [showOverlapMap, setShowOverlapMap] = React.useState(false);
+  const [overlapData, setOverlapData] = React.useState<{
+    message: string;
+    searchCoordinates: { latitude: number; longitude: number }[];
+    overlapCoordinates: { latitude: number; longitude: number }[][];
+  }>({ message: "", searchCoordinates: [], overlapCoordinates: [] });
+
+  const onCheckOverlap = useMutation({
+    mutationKey: ["verifySurveyPlanOverlap"],
+    mutationFn: verifyProperty,
+    onSuccess(data) {
+      if ((data?.overlapCoordinates?.length ?? 0) > 0) {
+        setOverlapData({
+          message: data.message,
+          searchCoordinates: data.searchCoordinates || [],
+          overlapCoordinates: data.overlapCoordinates || []
+        });
+        setShowOverlapAlert(true);
+      }
+    },
+    // The check informs the submission; it does not gate it, so a failed check is not an error
+    // the owner has to clear before continuing. Reviewers see the same comparison again.
+    onError() {
+      setShowOverlapAlert(false);
+    }
+  });
+
+  const checkSurveyOverlap = (document: any) => {
+    if (
+      document?.documentType !== "SURVEY_PLAN" ||
+      !document?.easting ||
+      !document?.northing ||
+      (document?.sideData?.length ?? 0) < 3
+    )
+      return;
+    onCheckOverlap.mutate({
+      easting: Number(document.easting),
+      northing: Number(document.northing),
+      zone: Number(document.zone),
+      sideData: document.sideData
+    });
+  };
   const [acceptedFormat, setAcceptedFormat] = React.useState<string | null>(
     null
   );
@@ -398,7 +447,7 @@ export const UploadDocuments = ({
                 </div>
               ) : (
                 <div className="npv-upload-tile w-full border border-[#b9d9c9] bg-[#f4faf6] rounded-lg flex flex-col items-center justify-center gap-5 mb-3 overflow-hidden">
-                  {document.documentUrl?.endsWith(".pdf") ? (
+                  {document.documentUrl?.split(/[?#]/)[0].toLowerCase().endsWith(".pdf") ? (
                     // <Document
                     //   file={"https://pdfobject.com/pdf/sample.pdf"}
                     //   onLoadSuccess={onDocumentLoadSuccess}>
@@ -406,14 +455,14 @@ export const UploadDocuments = ({
                     //   </Document>
                     <Worker
                       workerUrl={`https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.worker.min.js`}>
-                      <Viewer
+                      <StoredPdf
                         fileUrl={formatImageUrl(document.documentUrl)}
                         defaultScale={SpecialZoomLevel.PageFit}
                         plugins={[]}
                       />
                     </Worker>
                   ) : (
-                    <img
+                    <StoredImage
                       src={formatImageUrl(document.documentUrl)}
                       alt={`Uploaded ${getDocumentTypeName(document?.documentType)}`}
                       className="h-full w-full rounded-[12px] shadow-[1px_0px_4px_0px_#2D2D2D4] object-cover"
@@ -497,6 +546,7 @@ export const UploadDocuments = ({
               ...values
             });
             handleUploadFile({ ...selectedDocument, ...values });
+            checkSurveyOverlap({ ...selectedDocument, ...values });
           }}>
           {({ handleSubmit, handleChange, handleBlur, values }) => {
             return (
@@ -763,6 +813,23 @@ export const UploadDocuments = ({
           </NpvButton>
         </div>
       </NpvDialog>
+
+      <OverlapAlertModal
+        isOpen={showOverlapAlert}
+        onClose={() => setShowOverlapAlert(false)}
+        onViewMap={() => {
+          setShowOverlapAlert(false);
+          setShowOverlapMap(true);
+        }}
+        message={overlapData.message}
+      />
+
+      <OverlapMapModal
+        isOpen={showOverlapMap}
+        onClose={() => setShowOverlapMap(false)}
+        searchCoordinates={overlapData.searchCoordinates}
+        overlapCoordinates={overlapData.overlapCoordinates}
+      />
     </div>
   );
 };

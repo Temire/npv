@@ -1,3 +1,5 @@
+import { StoredImage } from "../../../../components/stored-image";
+import { FilePreviewDialog } from "../../../../components/file-preview-dialog";
 import { QueryError } from "../../../../components/query-error";
 import { IPropertyDocument } from "../../../../types";
 // import React from "react";
@@ -31,8 +33,10 @@ import {
   getSingleProperty,
   getPropertyReviewHistory,
   getPropertyDocuments,
+  getPropertyOverlaps,
   propertyApproval
 } from "../../../../services";
+import { PropertyMap } from "../../../../components/property-map";
 import {
   formatImageUrl,
   formatStatusName,
@@ -129,6 +133,10 @@ export const ManageProperty = () => {
   const navigate = useNavigate();
   const [openApproveModal, setOpenApproveModal] =
     React.useState<ApproveModalTypes>(null);
+  const [previewFile, setPreviewFile] = React.useState<{
+    title: string;
+    storedUrl: string;
+  } | null>(null);
   const [initialValues] = React.useState({
     rejectionReason: "",
     propertyDocuments: []
@@ -146,6 +154,13 @@ export const ManageProperty = () => {
         propertyId: propertyId
       }),
     enabled: !!propertyId
+  });
+
+  const { data: overlapData, isError: overlapError } = useQuery({
+    queryKey: ["GetPropertyOverlaps", propertyId],
+    queryFn: () => getPropertyOverlaps({ propertyId }),
+    enabled: !!propertyId,
+    retry: false
   });
 
   const {
@@ -195,20 +210,30 @@ export const ManageProperty = () => {
     navigate(-1);
   };
 
+  // A reviewer has to see the uploaded file to decide, so it is previewed in place rather than
+  // handed to a new browser window, which depended on pop-ups and left the review screen.
   const openDocument = (
     event: React.MouseEvent<HTMLButtonElement>,
-    url?: string
+    url?: string,
+    title?: string
   ) => {
     event.preventDefault();
-    if (url) {
-      window.open(url, "_blank", "noopener,noreferrer");
+    if (!url) {
+      toast.error("This file is not available.");
+      return;
     }
+    setPreviewFile({ title: title ?? "Uploaded file", storedUrl: url });
   };
 
   if (propertyError) return <QueryError onRetry={() => void refetch_property()} />;
 
   const propertyData = property_data && property_data;
   const documentsData = (documents_data && documents_data) || [];
+  // The boundary belongs to the survey plan document, not to whichever document is first.
+  const surveyCoordinates = documentsData.find(
+    (entry: { document: IPropertyDocument; coordinates?: { latitude: number; longitude: number }[] }) =>
+      entry?.document?.documentType === "SURVEY_PLAN" && (entry?.coordinates?.length ?? 0) >= 3
+  )?.coordinates;
 
   // A review decision is final: the service admits a decision only on a property that is
   // still pending or has just been resubmitted. Leaving the buttons live on an already
@@ -285,10 +310,22 @@ export const ManageProperty = () => {
               <section className="npv-property-images-panel"><h2>Property images</h2><div className="npv-property-images flex flex-wrap gap-6 items-stretch mb-10">
                 <div className="w-full border border-gray-300 bg-gray-50 h-[200px] lg:h-[400px] border-dashed lg:w-[calc(50%-12px)] rounded-[8px]">
                   {propertyData?.mainPropertyImageUrl ? (
-                    <img
-                      src={formatImageUrl(propertyData?.mainPropertyImageUrl)}
-                      className="w-full h-full object-cover rounded-[8px]"
-                    />
+                    <button
+                      type="button"
+                      className="w-full h-full"
+                      title="View full size"
+                      onClick={() =>
+                        setPreviewFile({
+                          title: "Main property image",
+                          storedUrl: formatImageUrl(propertyData?.mainPropertyImageUrl)
+                        })
+                      }>
+                      <StoredImage
+                        src={formatImageUrl(propertyData?.mainPropertyImageUrl)}
+                        alt="Main property image"
+                        className="w-full h-full object-cover rounded-[8px]"
+                      />
+                    </button>
                   ) : (
                     <div className="w-full h-full flex justify-center items-center">
                       <FaImage className="text-[24px] text-gray-500" />
@@ -299,10 +336,22 @@ export const ManageProperty = () => {
                 <div className="flex flex-col gap-5 w-full h-[400px] lg:w-[calc(50%-12px)]">
                   <div className="w-full border border-gray-300 bg-gray-50 h-[calc(50%-10px)] border-dashed rounded-[8px]">
                     {propertyData?.propertyImageUrl1 ? (
-                      <img
-                        src={formatImageUrl(propertyData?.propertyImageUrl1)}
-                        className="w-full h-full object-cover rounded-[8px]"
-                      />
+                      <button
+                        type="button"
+                        className="w-full h-full"
+                        title="View full size"
+                        onClick={() =>
+                          setPreviewFile({
+                            title: "Property image",
+                            storedUrl: formatImageUrl(propertyData?.propertyImageUrl1)
+                          })
+                        }>
+                        <StoredImage
+                          src={formatImageUrl(propertyData?.propertyImageUrl1)}
+                          alt="Property image"
+                          className="w-full h-full object-cover rounded-[8px]"
+                        />
+                      </button>
                     ) : (
                       <div className="w-full h-full flex justify-center items-center">
                         <FaImage className="text-[24px] text-gray-500" />
@@ -311,10 +360,22 @@ export const ManageProperty = () => {
                   </div>
                   <div className="w-full border border-gray-300 bg-gray-50 h-[calc(50%-10px)] border-dashed rounded-[8px]">
                     {propertyData?.propertyImageUrl2 ? (
-                      <img
-                        src={formatImageUrl(propertyData?.propertyImageUrl2)}
-                        className="w-full h-full object-cover rounded-[8px]"
-                      />
+                      <button
+                        type="button"
+                        className="w-full h-full"
+                        title="View full size"
+                        onClick={() =>
+                          setPreviewFile({
+                            title: "Property image",
+                            storedUrl: formatImageUrl(propertyData?.propertyImageUrl2)
+                          })
+                        }>
+                        <StoredImage
+                          src={formatImageUrl(propertyData?.propertyImageUrl2)}
+                          alt="Property image"
+                          className="w-full h-full object-cover rounded-[8px]"
+                        />
+                      </button>
                     ) : (
                       <div className="w-full h-full flex justify-center items-center">
                         <FaImage className="text-[24px] text-gray-500" />
@@ -430,12 +491,13 @@ export const ManageProperty = () => {
                           onClick={(e) => {
                             openDocument(
                               e,
-                              formatImageUrl(propertyData?.consentLetterUrl)
+                              formatImageUrl(propertyData?.consentLetterUrl),
+                              "Consent letter"
                             );
                           }}
                           variant="outlined"
                           className="!normal-case !font-medium !text-[14px] !rounded-full">
-                          Open consent letter
+                          View consent letter
                         </Button>
                       )}
                     </div>
@@ -560,7 +622,10 @@ export const ManageProperty = () => {
                               onClick={(e) => {
                                 openDocument(
                                   e,
-                                  formatImageUrl(document?.document.documentUrl)
+                                  formatImageUrl(document?.document.documentUrl),
+                                  getDocumentTypeName(
+                                    document?.document.documentType
+                                  )
                                 );
                               }}
                               className="!font-semibold !text-[12px] !normal-case !p-0 hover:!underline">
@@ -572,10 +637,53 @@ export const ManageProperty = () => {
                   </div>
                 </div>
               </div>
+
+              {/* Where the property is, and whether its survey boundary collides with one
+                  already on the register. A reviewer needs both to decide. */}
+              <section className="npv-property-map-panel border p-4 rounded-[8px] mt-6">
+                <h2 className="mb-5 text-[24px] font-bold">Location and boundary overlaps</h2>
+                <PropertyMap
+                  coordinates={overlapData?.propertyCoordinates ?? surveyCoordinates}
+                  overlaps={overlapData?.overlaps}
+                />
+                {overlapError ? (
+                  <p className="mt-3 text-sm font-semibold text-[#b3261e]" role="alert">
+                    The overlap check could not be completed. Please retry.
+                  </p>
+                ) : (
+                  overlapData?.message && (
+                    <p
+                      className={`mt-3 text-sm font-semibold ${
+                        overlapData.overlaps?.length ? "text-[#b3261e]" : "text-gray-600"
+                      }`}
+                      role={overlapData.overlaps?.length ? "alert" : "status"}>
+                      {overlapData.message}
+                    </p>
+                  )
+                )}
+                {!!overlapData?.overlaps?.length && (
+                  <ul className="mt-2 list-disc pl-6 text-sm text-gray-700">
+                    {overlapData.overlaps.map((overlap, index) => (
+                      <li key={overlap.propertyId ?? index}>
+                        {overlap.title || "Registered property"}
+                        {overlap.propertyId ? ` (ID ${overlap.propertyId})` : ""}
+                        {overlap.approvalStatus ? ` — ${formatStatusName(overlap.approvalStatus)}` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
             </>
           )}
         </div>
       </div>
+
+      <FilePreviewDialog
+        open={!!previewFile}
+        title={previewFile?.title ?? ""}
+        storedUrl={previewFile?.storedUrl}
+        onClose={() => setPreviewFile(null)}
+      />
 
       <NpvDialog
         size="sm"

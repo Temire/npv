@@ -1,3 +1,4 @@
+import { StoredImage } from "../../../../../components/stored-image";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import * as React from "react";
 import { Button } from "@mui/material";
@@ -118,7 +119,7 @@ export const UploadPhoto = ({
           ] as const).map(([key, label, requirement]) => (
             <div className="upload-row" key={key}>
               <div className="flex items-center gap-3 min-w-0">
-                {propertyData[key] && <img src={formatImageUrl(propertyData[key])} alt={label + " preview"} className="w-14 h-14 rounded-lg object-cover" />}
+                {propertyData[key] && <StoredImage src={formatImageUrl(propertyData[key])} alt={label + " preview"} className="w-14 h-14 rounded-lg object-cover" />}
                 <div><strong>{label}</strong><small>{requirement}</small></div>
               </div>
               <button type="button" className="upload-btn" onClick={() => setImageUploadType(key)}>{propertyData[key] ? "Replace" : "Upload"}</button>

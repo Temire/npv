@@ -1,7 +1,11 @@
 app:
   cdn:
-    url: https://cdn.pario.ng/cdn
-    dir: D:\cdn\
+    # Public base URL the stored file URLs are built from. Must address this
+    # deployment's CDN service; set CDN_PUBLIC_URL=http://localhost:8900/cdn locally.
+    url: ${CDN_PUBLIC_URL:https://cdn.pario.ng/cdn}
+    # Must be the same directory the CDN service serves from (its app.cdn.dir).
+    # Created on start, so no manual provisioning is needed in a new environment.
+    dir: ${CDN_STORAGE_DIR:${user.home}/.npv/cdn}
     link-signing-secret: ${CDN_LINK_SIGNING_SECRET:}
     link-ttl-seconds: 300
   resourceid: file-service
@@ -21,4 +25,3 @@ security:
   jwt:
     secret-key: ${NPV_JWT_SECRET}
     expiration-time: 86400000  # 24h in milliseconds
-

@@ -1,3 +1,5 @@
+import { StoredPdf } from "../../../../../components/stored-pdf";
+import { StoredImage } from "../../../../../components/stored-image";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { FaFile, FaFilePdf } from "react-icons/fa6";
 import { IPropertyData, IPropertyDocument } from "../../../../../types";
@@ -11,7 +13,7 @@ import { IconType } from "react-icons";
 import { Button } from "@mui/material";
 import * as React from "react";
 import { NpvDialog } from "../../../../../components";
-import { Worker, Viewer, SpecialZoomLevel } from "@react-pdf-viewer/core";
+import { Worker, SpecialZoomLevel } from "@react-pdf-viewer/core";
 import { getDownloadLink } from "../../../../../services";
 import toast from "react-hot-toast";
 import "@react-pdf-viewer/core/lib/styles/index.css";
@@ -207,17 +209,17 @@ const PropertyDetails = ({
           onClose: () => setOpenDocument(null)
         }}>
         <div className="p-4 border bg-gray-50 border-gray-300 h-[400px] lg:h-[500px] rounded-[8px]">
-          {openDocument?.documentUrl?.endsWith(".pdf") ? (
+          {openDocument?.documentUrl?.split(/[?#]/)[0].toLowerCase().endsWith(".pdf") ? (
             <Worker
               workerUrl={`https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.worker.min.js`}>
-              <Viewer
+              <StoredPdf
                 fileUrl={openDocument?.documentUrl || ""}
                 defaultScale={SpecialZoomLevel.PageFit}
                 plugins={[]}
               />
             </Worker>
           ) : (
-            <img
+            <StoredImage
               src={openDocument?.documentUrl || ""}
               alt={getDocumentTypeName(openDocument?.documentType || "")}
               className="w-full h-full object-contain"

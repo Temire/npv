@@ -45,10 +45,35 @@ public class SignedDownloadApi {
     }
     Path file = storageRoot.resolve(fileName).normalize();
     if (!file.startsWith(storageRoot) || !Files.isRegularFile(file)) return ResponseEntity.notFound().build();
-    String contentType = Files.probeContentType(file);
+    String contentType = contentTypeOf(fileName);
+    // A browser only renders an image or a document in place when the declared type is the real
+    // one. Files.probeContentType depends on host mime mappings, which a slim container image
+    // does not carry, so it answered octet-stream there and every preview downloaded instead.
     return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-        .header(HttpHeaders.CONTENT_TYPE, contentType == null ? MediaType.APPLICATION_OCTET_STREAM_VALUE : contentType)
+        .header(HttpHeaders.CONTENT_TYPE, contentType)
+        .header(HttpHeaders.CONTENT_DISPOSITION, (PREVIEWABLE.contains(contentType) ? "inline" : "attachment")
+            + "; filename=\"" + fileName + "\"")
+        .header("X-Content-Type-Options", "nosniff")
         .body(new FileSystemResource(file));
+  }
+
+  private static final java.util.Set<String> PREVIEWABLE = java.util.Set.of(
+      MediaType.IMAGE_JPEG_VALUE, MediaType.IMAGE_PNG_VALUE, MediaType.IMAGE_GIF_VALUE,
+      "image/webp", MediaType.APPLICATION_PDF_VALUE);
+
+  static String contentTypeOf(String fileName) {
+    int dot = fileName.lastIndexOf('.');
+    String extension = dot < 0 ? "" : fileName.substring(dot + 1).toLowerCase(java.util.Locale.ROOT);
+    return switch (extension) {
+      case "png" -> MediaType.IMAGE_PNG_VALUE;
+      case "jpg", "jpeg" -> MediaType.IMAGE_JPEG_VALUE;
+      case "gif" -> MediaType.IMAGE_GIF_VALUE;
+      case "webp" -> "image/webp";
+      case "pdf" -> MediaType.APPLICATION_PDF_VALUE;
+      case "doc" -> "application/msword";
+      case "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+      default -> MediaType.APPLICATION_OCTET_STREAM_VALUE;
+    };
   }
 
   private byte[] sign(String fileName, long expires) throws Exception {

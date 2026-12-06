@@ -26,6 +26,36 @@ export const getApprovedProperties = async () => {
   return response.data;
 };
 
+/** A survey boundary point as the document service returns it. */
+export interface StoredCoordinate {
+  latitude: number;
+  longitude: number;
+}
+
+/** A property's own surveyed boundary plus every registered boundary it intersects. */
+export interface PropertyOverlapData {
+  propertyId: number;
+  message: string;
+  propertyCoordinates: StoredCoordinate[];
+  overlaps: {
+    propertyId?: number | null;
+    title?: string | null;
+    approvalStatus?: string | null;
+    coordinates: StoredCoordinate[];
+  }[];
+}
+
+export const getPropertyOverlaps = async (data: { propertyId?: string | number }) => {
+  const axiosInstance = getAxiosInstance(baseUrl);
+
+  const response = await axiosInstance({
+    url: `/property/${data.propertyId}/overlaps`,
+    method: "GET"
+  });
+
+  return response.data as PropertyOverlapData;
+};
+
 export const getSingleProperty = async (data: { propertyId?: string | number }) => {
   const axiosInstance = getAxiosInstance(baseUrl);
 

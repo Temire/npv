@@ -2,6 +2,7 @@ import { GoogleMap, Polygon, useJsApiLoader } from "@react-google-maps/api";
 import React, { useCallback, useMemo, useState } from "react";
 import { NpvDialog } from "../../../../components";
 import { calculateCenter } from "../../../../utils";
+import { GOOGLE_MAPS_API_KEY, MAPS_KEY_MISSING_MESSAGE } from "../../../../config";
 
 interface Coordinate {
   latitude: number;
@@ -23,10 +24,9 @@ export const OverlapMapModal: React.FC<OverlapMapModalProps> = ({
   searchCoordinates,
   overlapCoordinates,
 }) => {
-  const { isLoaded } = useJsApiLoader({
+  const { isLoaded, loadError } = useJsApiLoader({
     id: "google-map-script",
-    googleMapsApiKey:
-     "AIzaSyC8eJfjLGjlcoi27RWB-LPd7_UWQL5lMY0",
+    googleMapsApiKey: GOOGLE_MAPS_API_KEY,
   });
 
   const [, setMap] = useState<google.maps.Map | null>(null);
@@ -79,7 +79,15 @@ export const OverlapMapModal: React.FC<OverlapMapModalProps> = ({
         fullWidth: true,
       }}
     >
-      {isLoaded ? (
+      {!GOOGLE_MAPS_API_KEY ? (
+        <div className="h-[500px] w-full flex items-center justify-center bg-gray-100 p-6 text-center text-gray-600" role="status">
+          {MAPS_KEY_MISSING_MESSAGE}
+        </div>
+      ) : loadError ? (
+        <div className="h-[500px] w-full flex items-center justify-center bg-gray-100 text-center text-gray-600" role="alert">
+          The map could not be loaded. Please check the connection and try again.
+        </div>
+      ) : isLoaded ? (
         <GoogleMap
           mapContainerStyle={mapContainerStyle}
           center={center}

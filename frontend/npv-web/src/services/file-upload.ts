@@ -16,14 +16,4 @@ export const uploadFile = async (data: { userId?: number; payload: FormData }) =
   return response.data;
 };
 
-export const getDownloadLink = async (fileUrl: string) => {
-  const axiosInstance = getAxiosInstance(baseUrl);
-  const fileName = decodeURIComponent(new URL(fileUrl).pathname.split("/").pop() ?? "");
-  const response = await axiosInstance({
-    url: `${serviceName}/download-link`,
-    method: "POST",
-    params: { fileName }
-  });
-
-  return response.data as { fileName: string; fileUrl: string };
-};
+export { getDownloadLink } from "./download-link";

@@ -1,5 +1,6 @@
 import { QueryError } from "../../../../components/query-error";
 import { PageTitle } from "../../../../components/page-title";
+import { FilePreviewDialog } from "../../../../components/file-preview-dialog";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import * as React from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -100,8 +101,8 @@ const UserDetailItem = ({
   value,
   registrationStatus,
   kycStatus,
-  link
-}: { label: string; value?: React.ReactNode; registrationStatus?: boolean; kycStatus?: boolean; link?: string }) => {
+  onPreview
+}: { label: string; value?: React.ReactNode; registrationStatus?: boolean; kycStatus?: boolean; onPreview?: () => void }) => {
   return (
     <div className="detail-field">
       <span className="text-gray-500 font-medium">{label}</span>
@@ -115,14 +116,15 @@ const UserDetailItem = ({
           type="kyc"
           status={value ? (value as KYCStatus) : "INCOMPLETE"}
         />
-      ) : link ? (
-        <a
-          href={link}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-1 sm:mt-0 text-npv_purple hover:text-npv_purple/80 transition-colors duration-200 font-semibold">
+      ) : onPreview ? (
+        // A stored file is only reachable through a freshly signed link, so this opens the
+        // in-page preview instead of linking straight at the stored URL, which answers 404.
+        <button
+          type="button"
+          onClick={onPreview}
+          className="mt-1 sm:mt-0 text-left text-npv_purple hover:text-npv_purple/80 transition-colors duration-200 font-semibold">
           {value}
-        </a>
+        </button>
       ) : (
         <span className="mt-1 sm:mt-0 text-gray-900">{value}</span>
       )}
@@ -138,6 +140,10 @@ export const ManageUser: React.FC = () => {
   const [pageNumber, setPageNumber] = React.useState(0);
 
   const [isModalOpen, setIsModalOpen] = React.useState(false);
+  const [previewFile, setPreviewFile] = React.useState<{
+    title: string;
+    storedUrl: string;
+  } | null>(null);
 
   const {
     data: user_data,
@@ -376,14 +382,18 @@ export const ManageUser: React.FC = () => {
                 <UserDetailItem
                   label="ID File"
                   value="View ID"
-                  link={user?.idFile}
+                  onPreview={() =>
+                    setPreviewFile({ title: "Identification document", storedUrl: user.idFile })
+                  }
                 />
               )}
               {user?.proofOfAddress && (
                 <UserDetailItem
                   label="Proof of Address"
                   value="View Document"
-                  link={user?.proofOfAddress}
+                  onPreview={() =>
+                    setPreviewFile({ title: "Proof of address", storedUrl: user.proofOfAddress as string })
+                  }
                 />
               )}
             </div>
@@ -441,6 +451,13 @@ export const ManageUser: React.FC = () => {
           )}
         </>
       </div>
+
+      <FilePreviewDialog
+        open={!!previewFile}
+        title={previewFile?.title ?? ""}
+        storedUrl={previewFile?.storedUrl}
+        onClose={() => setPreviewFile(null)}
+      />
 
       <Dialog
         open={isModalOpen}
