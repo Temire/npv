@@ -1,0 +1,32 @@
+name: npv-infrastructure
+services:
+  openbao:
+    image: openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9
+    command: [server]
+    restart: unless-stopped
+    mem_limit: 512m
+    memswap_limit: 512m
+    ports: ["127.0.0.1:8200:8200"]
+    environment:
+      BAO_ADDR: https://127.0.0.1:8200
+      BAO_CACERT: /openbao/tls/server.crt
+    volumes:
+      - ./openbao:/openbao/config:ro
+      - /opt/npv/configuration/tls/openbao:/openbao/tls:ro
+      - /opt/npv/data/openbao:/openbao/file
+      - /opt/npv/logs/openbao:/openbao/logs
+    networks: [secrets, administration]
+    healthcheck:
+      test: [CMD, bao, status]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging: &logs
+      driver: local
+      options: {max-size: 10m, max-file: "3"}
+networks:
+  administration:
+    name: npv-administration
+  secrets:
+    name: npv-secrets
+    internal: true

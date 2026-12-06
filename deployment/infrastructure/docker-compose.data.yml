@@ -1,0 +1,59 @@
+name: npv-data
+services:
+  mysql:
+    image: mysql:8.4.13@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5
+    restart: unless-stopped
+    mem_limit: 1536m
+    environment:
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/mysql-password
+    volumes:
+      - /opt/npv/data/mysql:/var/lib/mysql
+      - ./mysql/server.cnf:/etc/mysql/conf.d/npv.cnf:ro
+      - /run/npv-secrets/infrastructure/mysql-password:/run/secrets/mysql-password:ro
+      - /run/npv-secrets/infrastructure/mysql.cnf:/run/secrets/mysql.cnf:ro
+    networks: [data]
+    healthcheck:
+      test: [CMD, mysql, --defaults-extra-file=/run/secrets/mysql.cnf, -Nse, SELECT 1]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    logging: &logs
+      driver: local
+      options: {max-size: 10m, max-file: "3"}
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.26@sha256:d71769f4e1145dca3794a04ddcd67e12f1299048b3232025e55feda799904a5d
+    restart: unless-stopped
+    mem_limit: 2g
+    environment:
+      discovery.type: single-node
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+      ELASTIC_PASSWORD_FILE: /run/secrets/elastic-password
+      xpack.security.enabled: "true"
+      xpack.security.http.ssl.enabled: "true"
+      xpack.security.http.ssl.key: tls/server.key
+      xpack.security.http.ssl.certificate: tls/server.crt
+      xpack.security.transport.ssl.enabled: "true"
+      xpack.security.transport.ssl.key: tls/server.key
+      xpack.security.transport.ssl.certificate: tls/server.crt
+      xpack.security.transport.ssl.certificate_authorities: tls/server.crt
+      xpack.security.transport.ssl.verification_mode: certificate
+      path.repo: /mnt/snapshots
+    volumes:
+      - /opt/npv/data/elasticsearch:/usr/share/elasticsearch/data
+      - /opt/npv/configuration/tls/elasticsearch:/usr/share/elasticsearch/config/tls:ro
+      - /run/npv-secrets/infrastructure/elastic-password:/run/secrets/elastic-password:ro
+      - /run/npv-secrets/infrastructure/elastic.curl:/run/secrets/elastic.curl:ro
+      - /opt/npv/backups/elasticsearch:/mnt/snapshots
+    networks: [data]
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, --config, /run/secrets/elastic.curl, --cacert, /usr/share/elasticsearch/config/tls/server.crt, "https://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+    logging: *logs
+networks:
+  data:
+    name: npv-data
+    internal: true

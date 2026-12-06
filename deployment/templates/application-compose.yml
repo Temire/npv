@@ -1,0 +1,24 @@
+# Merge into the future application deployment after configuration refactoring.
+# APP_GATEWAY_IMAGE must be a reviewed immutable image digest; never build here.
+services:
+  api-gateway:
+    image: ${APP_GATEWAY_IMAGE:?Supply a reviewed image digest}
+    user: "10001:10001"
+    restart: unless-stopped
+    mem_limit: 512m
+    ports: ["127.0.0.1:8490:8490"]
+    environment:
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/config/
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=70.0
+    volumes:
+      - /run/npv-secrets/backend/api-gateway:/run/secrets/config:ro
+    networks: [edge, data]
+    logging:
+      driver: local
+      options: {max-size: 10m, max-file: "3"}
+networks:
+  edge:
+    name: npv-edge
+  data:
+    external: true
+    name: npv-data
