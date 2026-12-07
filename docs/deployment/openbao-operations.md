@@ -6,7 +6,12 @@ The container cannot swap; host swap uses a random ephemeral encryption key.
 Initialization and unsealing are reserved for the operator. Never post recovery
 keys or tokens in Paperclip, shell arguments or repository files.
 
-## First initialization — operator workstation
+For first-time setup, follow [openbao-quickstart.md](openbao-quickstart.md) instead:
+it does the same thing with three commands in the normal MobaXterm SSH terminal and
+needs no tunnel, certificate download or browser. The section below documents the
+alternative web-UI route and the reasoning behind the custody rules.
+
+## First initialization — operator workstation (web UI alternative)
 
 Use the existing verified MobaXterm connection. Retrieve only the public file
 `/opt/npv/configuration/tls/openbao/server.crt` via its SFTP pane. Trust that

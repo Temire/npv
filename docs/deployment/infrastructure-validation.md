@@ -57,3 +57,26 @@ This is a partial deployment, not task completion.
 
 No application deployment, external credential rotation, DNS mutation, unrelated
 workload disruption, root-token logging, or unseal-key handling by the agent.
+
+# Status update — 2026-12-07
+
+No VPS-side changes were made on this date; the server was unreachable. Two verified
+findings:
+
+- `npv-admin.pario.ng` still has **no A record**. Queried through both 1.1.1.1 and
+  8.8.8.8; both return NXDOMAIN. `npv.pario.ng` and `npv-api.pario.ng` both resolve
+  to 77.216.203.42. The outstanding DNS dependency is therefore one record:
+  `npv-admin  A  77.216.203.42` (pario.ng is served by nsa.whogohost.com). The Nginx
+  vhost for it is already configured; only its Let's Encrypt certificate remains, and
+  that cannot be issued until the record resolves.
+- The agent's VPS credential bindings (`VPS_IP`, `VPS_USER`, `VPS_PASSWORD`,
+  `VPS_SSH_PORT`) are no longer available to the run. They were held in the previous
+  adapter configuration and did not survive the agent's adapter change;
+  `GET /api/agents/me/secrets` now returns an empty set. No SSH session can be
+  established until they are re-bound, so every remaining VPS-side item is blocked on
+  that, independently of the OpenBao custody step.
+
+Operator-facing initialization instructions were simplified to three terminal
+commands in `openbao-quickstart.md` after the previous tunnel-and-browser procedure
+proved unclear in practice. The procedure itself is unchanged: the operator still
+holds all recovery material and the agent still never receives it.
