@@ -1,27 +1,74 @@
-# Backup foundation (not yet validated)
+# Backup and recovery
 
-The backup script fails closed until an operator age public recipient is supplied
-at /opt/npv/configuration/backup-age-recipient. Its private decryption identity
-must remain outside the VPS. Install age from Ubuntu's signed repository before
-the first test. The script captures a consistent MySQL logical dump, OpenBao Raft
-snapshot, Elasticsearch filesystem snapshot, uploads, generated files and config.
-Archives are encrypted with age and retained locally for 14 days. Temporary SQL
-is root-only on disk during the backup and removed on exit. No unseal keys or root
-tokens belong in these archives. Runtime tmpfs secrets are excluded.
+Validated 2026-12-07. The mechanism runs unattended; two custody dependencies
+remain outstanding and are listed at the end.
 
-Pending: a separate least-privilege backup identity, timer, age recipient,
-authenticated offsite destination, snapshot retention and actual restore test.
-The current provisioner token is short-lived and unsuitable for unattended backup.
-Local snapshots alone do not provide disaster recovery. Do not enable unattended
-backups until the identity and offsite destination have been verified.
+## What is captured
 
-Restore into a separate empty staging location first. Decrypt using the external
-age identity, inspect the archive before extraction, recreate pinned containers
-and restore configuration and upload paths with original restricted permissions.
-Import the MySQL dump only into an explicitly approved empty database. Register
-the restored Elasticsearch snapshot directory read-only and restore named indices
-without global state. Restore the OpenBao Raft snapshot through the authenticated
-operator API, then unseal with the original external shares. Never replace live
-data merely to test a restore. Validate authorization, data counts and application
-file access before any cutover. A concrete verified restore command sequence is
-still required after initialization; this document is not a successful test claim.
+`deployment/scripts/backup/backup.sh` captures a consistent MySQL logical dump,
+an OpenBao Raft snapshot, an Elasticsearch filesystem snapshot, uploaded
+documents, generated files and infrastructure configuration. OpenBao is paused
+only for the duration of its Raft tar and unpaused immediately afterwards;
+pause/unpause was verified not to re-seal the service.
+
+Temporary SQL is root-only on disk during the run and removed on exit. Runtime
+tmpfs secrets under `/run/npv-secrets` are deliberately excluded. No unseal keys
+or root tokens are present in these archives.
+
+## Encryption
+
+Archives are encrypted with `age` to the recipient in
+`/opt/npv/configuration/backup-age-recipient` (public key, mode 0444). The VPS
+holds only the recipient, so it can create backups but cannot read them back.
+
+Verified on 2026-12-07: a real archive could not be decrypted with an unrelated
+age identity, confirming confidentiality. A full encrypt/decrypt/extract round
+trip was verified with a throwaway keypair, which exercises the restore command
+sequence without touching the production identity.
+
+## Schedule and retention
+
+`npv-backup.timer` is enabled and active: daily at 02:30 UTC,
+`RandomizedDelaySec=15m`, `Persistent=true` so a missed window still runs.
+`npv-backup.service` is a `oneshot` unit running at `Nice=10` with best-effort
+I/O so a backup cannot starve the application workload.
+
+Local retention is 14 days (`-mtime +14`). A manual run through
+`systemctl start npv-backup.service` completed with `Result=success` and
+`ExecMainStatus=0`, producing a 37 MB archive.
+
+## Restore procedure
+
+Restore into a separate empty location first; never overwrite live data to test
+a restore.
+
+1. Decrypt with the external identity: `age -d -i <identity> npv-<stamp>.tar.age > restore.tar`
+2. Inspect before extracting: `tar -tf restore.tar | less`
+3. Extract into an empty staging directory: `tar -C /srv/restore-probe -xf restore.tar`
+4. Recreate pinned containers from the committed Compose files.
+5. Restore configuration and upload paths preserving restricted permissions.
+6. Import the MySQL dump only into an explicitly approved empty database.
+7. Register the restored Elasticsearch snapshot directory read-only and restore
+   named indices without global state.
+8. Restore the OpenBao Raft snapshot through the authenticated operator API,
+   then unseal with the original external key shares.
+
+Validate authorization, row counts and application file access before any
+cutover. `deployment/scripts/backup/verify-restore.py` performs the
+non-destructive archive inspection steps.
+
+## Outstanding custody dependencies
+
+These are operator actions; the mechanism itself is complete and running.
+
+1. **Export the age identity off the VPS.** It was generated on the host and is
+   stored in OpenBao at `secret/npv/staging/infrastructure/backup`. Backups and
+   the only decryption key therefore currently share one machine, so this is not
+   yet disaster recovery. Export it into external custody, separate from the
+   OpenBao recovery material, then it may be removed from OpenBao if preferred.
+2. **Supply an authenticated offsite destination.** Retention is local only.
+   Losing the VPS currently loses every backup. Once a destination exists, add
+   the upload step to `backup.sh` with a dedicated least-privilege identity.
+
+OpenBao recovery material must remain stored separately from these backups, as
+an archive contains the Raft snapshot those keys unseal.

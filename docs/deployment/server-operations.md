@@ -1,10 +1,23 @@
 # Staging operations
 
-Use the verified SSH host fingerprint recorded by the operator. Existing password
-access is preserved. No SSH key installation, root-login restriction, or password
-disablement has been performed. The run-local Windows ssh2 adapter verifies the
-Ed25519 fingerprint before authenticating and fetches only the four granted VPS
-bindings into process memory. It is a local tool, not a committed credential file.
+Remote administration uses the operator-verified SSH host fingerprint, which is
+compared before any authentication and then pinned. The agent-side helper fetches
+only the four granted VPS bindings into process memory and supplies the password
+through `SSH_ASKPASS` rather than a command-line argument; it is a local tool,
+never a committed credential file.
+
+A dedicated Ed25519 deploy key is installed for the agent and key-only
+authentication is verified. Password authentication is deliberately left enabled
+so that operator access through MobaXterm and Contabo VNC continues to work; do
+not disable it without an approved, separately verified alternative. Root login
+remains permitted. `authorized_keys` is only ever appended to, and malformed
+entries are filtered rather than the file being truncated.
+
+Note for agent runs: the agent's `HOME` is an ephemeral per-run temporary
+directory, so a pinned `known_hosts` or private key placed there is destroyed
+when the run ends. Both are therefore kept in the agent's durable workspace
+directory, outside the repository. Losing this caused two earlier runs to
+restart host verification from scratch.
 
 Deployment source lives under /opt/npv/infrastructure and /opt/npv/scripts.
 Data, backups, logs and releases have independent directories. Runtime secrets
@@ -14,8 +27,31 @@ directories during deployment. Docker access is administrative access.
 `sh /opt/npv/scripts/infrastructure.sh status` shows both projects. `start` requires
 an unsealed OpenBao and valid provisioning identity; `stop` preserves data but
 reseals OpenBao on the next start. Use `health` for authenticated checks after
-bootstrap. The backup script remains gated until age and an external recipient
-are configured. Do not call a sealed OpenBao instance healthy.
+bootstrap. Do not call a sealed OpenBao instance healthy.
+
+`scripts/health/validate-injected-credentials.sh` proves the whole secret chain:
+it reads each materialized config tree and confirms the credentials authenticate
+to the owning MySQL schema as the runtime user, that DDL is refused, and that the
+search service's Elasticsearch credentials work while privileged endpoints are
+refused. It prints no secret values.
+
+Backups run unattended: `npv-backup.timer` is enabled, daily 02:30 UTC, 14-day
+local retention. Restarting the OpenBao **container** reseals it and requires
+operator unsealing, so avoid it; the backup script only pauses and unpauses
+OpenBao, which was verified not to reseal it. MySQL and Elasticsearch containers
+can be restarted freely and were verified to persist data.
+
+MySQL's `server.cnf` must stay world-readable (mode 0644). It contains only
+tuning values, and mysqld runs as uid 999 inside the container: if the file is
+root-only, mysqld cannot read it and silently falls back to defaults, logging
+only `OS errno 13`. This had previously left the server on a 128 MiB buffer pool
+and `SYSTEM` timezone.
+
+Nginx `add_header` directives do not merge across scopes: any block declaring its
+own `add_header` discards every header inherited from its parent. All security
+headers therefore live in `nginx/npv-security-headers.conf`, which must be
+included in **each** block that declares an `add_header` — not only at server
+level. Verify externally with `curl -I` after any vhost change.
 
 Firewall allows the active SSH port, 80 and 443 for IPv4/IPv6. An iptables
 DOCKER-USER chain drops new forwarded ingress from the public interface while
@@ -33,9 +69,14 @@ vm.max_map_count=1048576. Docker uses bounded local logs. Security updates are
 automatic without automatic reboot; schedule and validate kernel reboots with
 operator unseal participation. System timezone remains Europe/Berlin with NTP.
 
-Nginx customer/API sites have Let's Encrypt certificates. Admin DNS remains
-pending; add its A record with the same target as the existing npv.pario.ng A
-record. Do not change the root domain, nameservers, email or unrelated records.
+Nginx customer/API sites have Let's Encrypt certificates and deliver the full
+security-header set. Admin DNS is still absent: as of 2026-12-07 the
+authoritative nameservers for pario.ng (`nsc.go54.com`, `nsd.go54.com`) return
+NXDOMAIN for `npv-admin.pario.ng`. Add `npv-admin A 77.216.203.42`, the same
+target as the existing npv.pario.ng record, then issue its certificate with
+`certbot --nginx -d npv-admin.pario.ng`. Do not attempt issuance before the
+record resolves. Do not change the root domain, nameservers, email or unrelated
+records.
 All sites currently return maintenance responses. The Certbot account currently
 has no email; the operator can add a renewal contact later. The timer is enabled.
 

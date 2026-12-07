@@ -34,12 +34,19 @@ def main():
     target.mkdir(mode=0o700, exist_ok=True)
     mysql = credential('mysql')
     elastic = credential('elasticsearch')
-    files = {'mysql-password': mysql, 'mysql.cnf': '[client]\nuser=root\npassword=' + mysql + '\n',
-             'elastic-password': elastic, 'elastic.curl': 'user = "elastic:' + elastic + '"\n'}
-    for name, value in files.items():
+    # Each value is paired with the uid that must read it inside its container.
+    # Elasticsearch runs as uid 1000 and refuses a password file whose mode is
+    # not 400 or 600, so a world-readable file cannot be used; the MySQL
+    # entrypoint and its healthcheck client both read their files as uid 0.
+    files = {'mysql-password': (mysql, 0),
+             'mysql.cnf': ('[client]\nuser=root\npassword=' + mysql + '\n', 0),
+             'elastic-password': (elastic, 1000),
+             'elastic.curl': ('user = "elastic:' + elastic + '"\n', 1000)}
+    for name, (value, owner) in files.items():
         dest = target / name
         dest.write_text(value)
-        dest.chmod(0o444) # Mounted individually; host directory is root-only 0700.
+        os.chown(dest, owner, 0)
+        dest.chmod(0o400) # Mounted individually; host directory is root-only 0700.
     print('Infrastructure credentials persisted in OpenBao and materialized in tmpfs.')
 
 if __name__ == '__main__':
