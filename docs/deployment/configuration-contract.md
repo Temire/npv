@@ -34,19 +34,53 @@ the affected service after preparing the new generation, verify it, revoke old
 credentials, then clean old tmpfs generations. Do not rotate while OpenBao is
 sealed. Host restart requires operator unseal and runtime re-materialization.
 
-MySQL will use six separate schemas and non-root runtime users. Their grants and
-credentials are pending initialization. Migration permissions are separate from
-runtime SELECT/INSERT/UPDATE/DELETE; application-phase work must replace implicit
-Hibernate DDL with reviewed migrations. Elasticsearch needs a properties-index
-role, authenticated HTTPS and trusted server certificate. Explicit mappings,
-keyword certificate number fields, templates/analyzers and idempotent index setup
-remain application-phase validation requirements.
+MySQL uses six separate schemas with non-root runtime users; these now exist and
+are verified. Per schema `<schema>` there are two accounts: `<schema>_rt` holding
+only SELECT/INSERT/UPDATE/DELETE/EXECUTE, and `<schema>_mig` additionally holding
+DDL. Applications must use the `_rt` identity. This was proved by connecting with
+each service's injected credentials: authentication succeeded as the expected
+`_rt` user against its own schema, and `CREATE TABLE` was refused. Application
+work must therefore replace implicit Hibernate DDL with reviewed migrations run
+under the `_mig` identity — `ddl-auto` beyond `validate` will fail at runtime.
+
+The six populated services each carry `spring.datasource.url`,
+`spring.datasource.username` and `spring.datasource.password`.
+`npv-search-service` additionally carries `spring.elasticsearch.uris`,
+`spring.elasticsearch.username` and `spring.elasticsearch.password`. The
+dedicated `npv_search` Elasticsearch user is verified: 200 against its own index
+and 403 against `_security/user`. Do not use the `elastic` superuser.
+
+`api-gateway`, `cdn-service` and `npv-file-service` have AppRole identities and
+policies but no secrets, since they own no database. Requesting a config tree for
+them fails closed by design; populate their paths before expecting injection to
+succeed.
+
+`secret/npv/staging/shared` is reserved and intentionally empty. Every service
+policy already grants read on it, and the injection script does not require it,
+so nothing is blocked. Populate it during application work once genuinely shared
+values are identified; no placeholder config was invented here.
+
+Elasticsearch runs single-node, so replicas must stay at 0. The
+`npv-single-node-defaults` template (priority 200) applies
+`number_of_replicas: 0` to `npv-*`, `properties`, `properties-*`,
+`certificates*` and `search-*`. An index created outside those patterns with a
+replica will leave the cluster yellow. Explicit mappings, keyword certificate
+number fields, analyzers and idempotent index setup remain application-phase
+requirements.
 
 Compatibility selection: MySQL 8.4 LTS is within the documented Connector/J 8+
 server range; Elasticsearch 8.19 retains the 8.x client forward-compatibility
-contract for the inspected 8.13.4 client. This is a selection rationale, not a
-successful application integration test. Pinned images must pass real connectivity
-tests after credentials are stored.
+contract for the inspected 8.13.4 client. Real connectivity has since been
+verified with the injected credentials for all six services, so the remaining
+risk is application-level rather than infrastructure-level: driver behaviour,
+schema migration and index mapping still need application-phase testing.
+
+Before any provisioning session that writes secrets, run
+`sudo python3 /opt/npv/scripts/provision/refresh-provisioner-token.py`. The
+original bootstrap token was short-lived and has expired; that script exchanges
+the durable provisioner AppRole for a fresh token at the path the other scripts
+already read. It requires the one-time operator step in
+`establish-durable-identities.py` to have been run.
 
 References: https://dev.mysql.com/downloads/connector/j/8.4.html and
 https://www.elastic.co/docs/reference/elasticsearch/clients/java .
