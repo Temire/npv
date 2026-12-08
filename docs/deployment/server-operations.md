@@ -29,6 +29,17 @@ an unsealed OpenBao and valid provisioning identity; `stop` preserves data but
 reseals OpenBao on the next start. Use `health` for authenticated checks after
 bootstrap. Do not call a sealed OpenBao instance healthy.
 
+`scripts/health/provisioning-chain.sh` is the first thing to run when anything
+secret-related misbehaves, and after any reboot. It is read-only, needs no
+token, and reports OpenBao reachability and seal state, whether the durable
+provisioner AppRole exists, whether the provisioning token is still valid, and
+how much runtime material is currently materialized — then prints the single
+next command. Exit status 0 means the chain is usable, 1 means an action is
+required, 2 means OpenBao is sealed or unreachable. Every other provisioning,
+secret and verification script depends on `/run/npv-secrets/provisioner.token`,
+which is tmpfs and expires, so when several of them fail at once this is the
+one command that says why.
+
 `scripts/health/validate-injected-credentials.sh` proves the whole secret chain:
 it reads each materialized config tree and confirms the credentials authenticate
 to the owning MySQL schema as the runtime user, that DDL is refused, and that the

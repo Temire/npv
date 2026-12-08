@@ -19,6 +19,7 @@ import ssl
 import subprocess
 import sys
 import tempfile
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -35,14 +36,30 @@ def check(name, passed, detail=''):
         FAILURES.append(name)
 
 
+CHAIN_HINT = ('The stored age identity could not be read from OpenBao: %s.\n'
+              'This verifier needs either a usable provisioning token or an '
+              'externally held identity.\n'
+              'Diagnose the chain:  sudo sh /opt/npv/scripts/health/provisioning-chain.sh\n'
+              'Or verify without OpenBao:  verify-restore.py --identity-file PATH')
+
+
 def identity_from_openbao():
-    token = Path('/run/npv-secrets/provisioner.token').read_text().strip()
+    token_file = Path('/run/npv-secrets/provisioner.token')
+    if not token_file.is_file() or not token_file.read_text().strip():
+        raise SystemExit(CHAIN_HINT % 'no provisioning token present')
     ctx = ssl.create_default_context(cafile='/opt/npv/configuration/tls/openbao/server.crt')
     req = urllib.request.Request(
         'https://127.0.0.1:8200/v1/secret/data/npv/staging/infrastructure/backup',
-        headers={'X-Vault-Token': token})
-    with urllib.request.urlopen(req, context=ctx, timeout=30) as res:
-        values = json.load(res)['data']['data']
+        headers={'X-Vault-Token': token_file.read_text().strip()})
+    try:
+        with urllib.request.urlopen(req, context=ctx, timeout=30) as res:
+            values = json.load(res)['data']['data']
+    except urllib.error.HTTPError as exc:
+        reason = ('the provisioning token was rejected (expired or revoked)'
+                  if exc.code == 403 else 'OpenBao returned HTTP %d' % exc.code)
+        raise SystemExit(CHAIN_HINT % reason)
+    except urllib.error.URLError as exc:
+        raise SystemExit(CHAIN_HINT % ('OpenBao unreachable (%s)' % exc.reason))
     if not values.get('identity'):
         raise SystemExit('No age identity in OpenBao: the recipient is operator-held, '
                          'so pass --identity-file to verify.')

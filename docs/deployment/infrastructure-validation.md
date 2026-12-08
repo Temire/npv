@@ -215,3 +215,98 @@ archives resist decryption by an unrelated identity.
 - The initial OpenBao root token has not been revoked, and no dedicated operator
   administration identity exists yet. Both require the root token.
 - IPv6 exposure confirmed from the ruleset, not from an external IPv6 probe.
+
+## Re-validation, 2026-12-08
+
+Independently re-measured after a 39-hour OpenBao uptime and an unattended
+overnight backup. Everything below is fresh output, not a restatement.
+
+Confirmed still good:
+
+- SSH key authentication works; UID 0. Host key matched the pinned operator
+  fingerprint again on connect.
+- All three containers healthy. OpenBao `initialized:true, sealed:false` after
+  39 hours up. MySQL and Elasticsearch up 10 hours after their last restart.
+- Elasticsearch cluster `status: green`, 1 node, 4 of 4 shards active, 0
+  unassigned.
+- All six service MySQL identities authenticate as their own
+  `*_rt@%` runtime user against their own schema, and `CREATE` is denied for
+  each. Elasticsearch search credential returns HTTP 200 on the properties
+  index and HTTP 403 on a privileged endpoint.
+- External HTTPS on `npv.pario.ng` and `npv-api.pario.ng`: certificate
+  verification result 0, HTTP 503 maintenance as intended, and
+  `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and
+  `Strict-Transport-Security: max-age=15552000` all present on the 503 itself.
+  Plain HTTP returns 301 to the matching HTTPS host. Certificates valid 88 more
+  days; `certbot.timer` last ran 2026-12-08 04:12.
+- Public TCP exposure re-probed from outside: 22, 80 and 443 open; 3306, 9200,
+  9300, 8200, 2375 and 2376 all closed or filtered.
+- `npv-backup.timer` fired unattended at 2026-12-08 03:33 and completed with
+  `ExecMainStatus=0`. Five encrypted archives retained, newest 37.6 MB.
+- Every provisioning, secret, health and backup script on the host is
+  byte-identical to its committed blob on this branch (20 files, SHA-256
+  compared after LF normalization). The repository is an accurate record of
+  what is deployed.
+
+Measured resource consumption (idle, no application services):
+
+| Container | Memory | Limit | CPU |
+| --- | --- | --- | --- |
+| MySQL | 233 MiB | 1.5 GiB | 2.09% |
+| Elasticsearch | 1071 MiB | 2 GiB | 1.73% |
+| OpenBao | 81 MiB | 512 MiB | 4.01% |
+
+Host: 1.9 GiB used of 11 GiB, 9.8 GiB available. Disk 11 GiB used of 193 GiB,
+183 GiB free. Swap 4 GiB, 0 B in use.
+
+### New finding: the provisioning token lapse has a wider blast radius
+
+The short-lived token written by `bootstrap-openbao.py` is now rejected with
+HTTP 403. That was already known to block secret *writes*. Re-testing showed it
+also disables two things previously recorded as passing, because both read their
+inputs from OpenBao:
+
+- `verify-restore.py` — could not fetch the stored age identity.
+- `verify-identities.py` — could not read any stored service identity.
+
+Neither is a defect in the backups or the identities themselves; the archives
+and the six runtime credentials were re-verified independently above. It is a
+loss of the ability to *re-verify* them unattended. Both scripts previously
+surfaced this as a Python traceback or a bare `HTTP Error 403`, which is why the
+cause was not obvious. Both now fail closed with a message naming the fix, and a
+new read-only diagnostic reports the whole chain in one command:
+
+```sh
+sudo sh /opt/npv/scripts/health/provisioning-chain.sh
+```
+
+It checks OpenBao reachability and seal state, whether the durable provisioner
+AppRole exists on persistent disk, whether the token is valid, and how much
+runtime material is currently materialized, then prints the single next command.
+Verified against the live host in the current state: it correctly reports
+`Provisioner AppRole ABSENT`, `Provisioning token REJECTED`, 9 service
+identities, 13 config trees and 4 infrastructure credentials present, and
+directs the operator to `establish-durable-identities.py`. Exit status 0 when
+the chain is usable, 1 when action is required, 2 when OpenBao is sealed or
+unreachable.
+
+### Why a reboot still has not been performed
+
+This is now a stronger reason than on 2026-12-07, not a weaker one. All runtime
+secret material — the nine service AppRole credentials, the thirteen Spring
+config trees and the four infrastructure credentials — lives in tmpfs under
+`/run/npv-secrets` by design, and a reboot erases it. Re-materializing it
+requires a provisioning token, which currently cannot be minted without the
+root token. A reboot today would therefore clear a validated secrets chain into
+a state only the operator can restore. Once
+`establish-durable-identities.py` has run, recovery becomes unseal plus
+`refresh-provisioner-token.py`, and a reboot is safe to schedule.
+
+### DNS, re-checked at the authority
+
+`npv-admin.pario.ng` still has no A record. Queried directly against both
+authoritative nameservers for `pario.ng` — `nsc.go54.com` (209.97.188.201) and
+`nsd.go54.com` (95.85.47.7) — and both returned NXDOMAIN for the A record. The
+same query for `npv.pario.ng` returned `77.216.203.42` from both, so the
+nameservers, the zone and the query path are all working. The record is absent
+at the authority, which rules out caching or propagation delay.

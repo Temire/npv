@@ -13,6 +13,7 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 BASE = 'https://127.0.0.1:8200/v1/'
 CTX = ssl.create_default_context(cafile='/opt/npv/configuration/tls/openbao/server.crt')
@@ -65,7 +66,12 @@ def elastic_as(user, user_password, method, path):
 
 def main():
     os.umask(0o077)
-    token = open('/run/npv-secrets/provisioner.token').read().strip()
+    token_file = Path('/run/npv-secrets/provisioner.token')
+    if not token_file.is_file() or not token_file.read_text().strip():
+        raise SystemExit(
+            'No provisioning token present, so the stored identities cannot be read.\n'
+            'Diagnose the chain: sudo sh /opt/npv/scripts/health/provisioning-chain.sh')
+    token = token_file.read_text().strip()
 
     # --- MySQL: runtime identity works, cannot change schema, cannot cross schemas
     stored = bao('secret/data/npv/staging/backend/npv-user-service', token=token)['data']['data']
@@ -149,5 +155,12 @@ def main():
 if __name__ == '__main__':
     try:
         sys.exit(main())
+    except urllib.error.HTTPError as exc:
+        if exc.code == 403:
+            raise SystemExit(
+                'OpenBao rejected the provisioning token (expired or revoked), so the '
+                'stored identities could not be read.\n'
+                'Diagnose the chain: sudo sh /opt/npv/scripts/health/provisioning-chain.sh')
+        raise SystemExit('Verification aborted: OpenBao returned HTTP %d' % exc.code)
     except Exception as exc:
         raise SystemExit('Verification aborted: %s: %s' % (type(exc).__name__, str(exc)[:200]))

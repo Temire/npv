@@ -1,11 +1,19 @@
 # Outstanding operator actions
 
-As of 2026-12-07 the staging infrastructure is provisioned, secured, validated
+As of 2026-12-08 the staging infrastructure is provisioned, secured, validated
 and running. Four items remain that genuinely cannot be done from the agent's
 access, because each is a custody or domain-ownership decision. Everything else
 is complete.
 
 Two of them are one command each.
+
+Why these four and no others: the agent holds SSH root on the VPS and has used
+it to do all the provisioning. It deliberately does **not** hold the OpenBao
+unseal keys or root token — the task requires that recovery material stay in
+operator custody and never reach the agent — and it has no credentials at the
+domain registrar. Items 1 and 4 need access the agent does not have; items 2
+and 3 need exactly the custody the agent is required not to have. None of them
+is a gap in the provisioning work.
 
 ## 1. Add the admin DNS record (1 minute, at whogohost)
 
@@ -14,10 +22,19 @@ npv-admin    A    77.216.203.42
 ```
 
 Same target as the existing `npv.pario.ng` record. This was reported as added
-previously, but on 2026-12-07 the authoritative nameservers for pario.ng
-(`nsc.go54.com` and `nsd.go54.com`) still returned NXDOMAIN for both A and
-CNAME. That is the authority itself, so it is not a propagation delay — the
-record is absent. Please re-check it saved.
+previously, but the record is still absent. Re-checked on 2026-12-08 directly
+against both authoritative nameservers for `pario.ng`:
+
+| Query | `nsc.go54.com` | `nsd.go54.com` |
+| --- | --- | --- |
+| `npv-admin.pario.ng` A | NXDOMAIN | NXDOMAIN |
+| `npv.pario.ng` A (control) | 77.216.203.42 | 77.216.203.42 |
+
+The control row shows the nameservers, the zone and the query path all work, so
+this is not caching or a propagation delay — the record did not save. Worth
+checking the panel did not silently append the domain twice
+(`npv-admin.pario.ng.pario.ng`), which is the usual cause: the host field should
+contain only `npv-admin`.
 
 Once it resolves, the certificate is one command:
 
@@ -32,6 +49,21 @@ Do not run certbot before the record resolves.
 
 This is the step that takes you out of the loop permanently. Turn terminal
 session logging OFF first.
+
+As of 2026-12-08 this is the one item that blocks other work, and it now costs
+more than it did. The expired bootstrap token no longer only blocks writing new
+secrets — it also disables `verify-restore.py` and `verify-identities.py`, which
+read their inputs from OpenBao, and it means a host reboot would erase all
+runtime secret material under `/run/npv-secrets` with no way to restore it
+without your root token. To see the current state at any time:
+
+```sh
+sudo sh /opt/npv/scripts/health/provisioning-chain.sh
+```
+
+That prints which link is broken and the single command to fix it. After this
+item is done, it will say the chain is usable, and a reboot becomes safe
+(unseal, then `refresh-provisioner-token.py`).
 
 ```sh
 sudo python3 /opt/npv/scripts/provision/establish-durable-identities.py
@@ -80,10 +112,14 @@ VPS loses every backup regardless of item 3.
 
 - A host reboot has not been performed. Encrypted swap, the sysctl settings and
   container restart policies are configured for it and were verified from
-  configuration, but a reboot re-seals OpenBao and would need you to unseal, so
-  it was deliberately not triggered. Schedule one when convenient and unseal
-  afterwards with `docker compose exec openbao bao operator unseal` (twice, two
-  different keys).
+  configuration. **Please do item 2 before rebooting.** Until then a reboot
+  erases every runtime secret under `/run/npv-secrets` — tmpfs by design — and
+  re-materializing it needs a provisioning token that currently cannot be minted
+  without your root token, so the machine would come back with a validated
+  secrets chain that only you can restore. After item 2, reboot recovery is two
+  commands: unseal (`docker compose exec openbao bao operator unseal`, twice,
+  two different keys) then
+  `sudo python3 /opt/npv/scripts/provision/refresh-provisioner-token.py`.
 - IPv6 exposure was confirmed from the firewall ruleset rather than an external
   IPv6 probe, because the agent's vantage point has no IPv6 egress. Only 22, 80
   and 443 are globally reachable on either address family.
