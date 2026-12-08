@@ -876,3 +876,119 @@ correct remaining mismatches, resolve applicable lint, build, and present Board 
 - origin/main has three commits dev lacks, all pure merge commits for PRs #6/#7/#8 with no unique content; merge-base is 487f1eb, so PR #9 reverts nothing.
 - Merging PR #9 to main was NOT done and remains a Board action, matching how #6/#7/#8 were merged. Phase 5 still not started per the phase-4-only decision. No real secret value generated, replaced or rotated.
 - Managed GitHub launcher still cannot resolve git.exe on Windows (it joins the extensionless program name). Patched copy pattern works and is reusable: copy the launcher, extend the executable lookup with .exe/.cmd/.bat, and write it with UTF8Encoding($false) because Set-Content -Encoding utf8 adds a BOM that makes node fail with SyntaxError. Same broker, same capability token, no credential printed or persisted. gh CLI is not installed on this host; use the GitHub MCP tools for PR operations.
+
+## PARAAAA-15 confirmation and PARAAAA-13 closure 2026-12-08
+- Board question answered on PARAAAA-15 (comment 7613f605): does the project now use OpenBao
+  with values read at start-up, and how can the Board view stored secrets. No code changed.
+- Verified in the tree this run, not from the README: the configtree import is present in all
+  eight secret-holding services (api-gateway deliberately none); manifest -Check passes for all
+  nine (counts 1/2/2/4/4/4/3/3 = 23, matching 23 materialized files); every one of the 15 secret
+  properties is a bare ${VAR} with NO fallback default.
+- One accurate exception to "fails to start without secrets": app.cdn.link-signing-secret keeps
+  ${CDN_LINK_SIGNING_SECRET:} in cdn-service and npv-file-service, so those two boot. Not a hole -
+  FileStorageService.signDownload throws under 32 chars and SignedDownloadApi.signatureMatches
+  skips any candidate key under 32 bytes, so delivery fails closed and cannot be forged.
+- Value-free checks run this session: cdn-service and npv-file-service hold a byte-identical
+  app.cdn.link-signing-secret (same SHA-256), and one distinct JWT hash across seven services.
+- COULD NOT re-prove live: Docker Desktop GUI starts but com.docker.service is Stopped/Manual and
+  Start-Service fails with "Cannot open com.docker.service" - needs elevation from the host
+  operator. So local OpenBao (8200) is down and no fresh provider read was possible. Nothing was
+  listening at run start except MySQL 3306; all nine backends, both frontends and 9200 were down.
+- Material finding for any "production uses OpenBao" claim: the two OpenBao instances do NOT share
+  a layout. Local dev is mount npv with paths like shared/jwt, materialized by
+  infra/secrets/materialize.ps1. The PARAAAA-14 VPS instance is mount secret/ with
+  npv/staging/{infrastructure,backend,validation}/..., materialized by
+  deployment/scripts/secrets/service-configtree.py into /run/npv-secrets. App services are not
+  deployed on the VPS, so that vault feeds infrastructure/DB credentials only. Reconciling the two
+  layouts is deployment work and is NOT in any closed task.
+- Resolved a contradiction in these notes: phase 5 "not started" and the README documenting
+  dynamic database credentials are both true. The adapter capability (Resolve-NpvDynamicDatabase)
+  plus dynamicDatabase blocks for the six DB services shipped in phase 1 as an optional extra with
+  static fallback - that is what preserves agnosticism. It is off everywhere and the instance-side
+  database secrets engine was never configured. Do not report this as an inconsistency again.
+- Board viewing routes recorded in the answer: web UI (ui = true in BOTH configs) at
+  http://127.0.0.1:8200/ui locally with the root token from the git-ignored
+  infra/openbao/.local/init.json, or on the VPS via an SSH tunnel to 127.0.0.1:8200 then
+  https://localhost:8200 (cert covers localhost and 127.0.0.1, unseal required); bao kv get in the
+  VPS container with session logging off; or openbao-admin.ps1 verify for names only, no values.
+  Agent holds no unseal key and no root token by design.
+- PARAAAA-13 PATCHed to done, confirmed status done with completedAt 2026-12-08T18:04:06Z. Closing
+  note records phases 1-4 complete and pushed (origin/dev e074169), PR #9 the route to main and a
+  Board action, the two migrations and the fail-to-start-without-secrets warning, phase 5 and the
+  VPS layout reconciliation left open. No real secret value generated, replaced or rotated.
+
+## PARAAAA-15 VPS database migration and remote access 2026-12-08
+- New Board direction replaced the closed OpenBao confirmation scope: apply every DB
+  structure the codebase needs to the VPS MySQL, leave a local-only credentials file
+  with plain working values and an admin account, and set up remote DB access.
+- The four VPS_* bindings are granted again (delivery "api", fetched per run through
+  /api/agents/me/secrets/<key>/value). .local-run/npv-ssh-client/audit.cjs still works
+  against the pinned ed25519 fingerprint.
+- STARTING STATE on the VPS: MySQL 8.4.13 in container npv-data-mysql-1, all six
+  schemas already created by PARAAAA-14 and ALL SIX COMPLETELY EMPTY (zero tables).
+  Each schema has <schema>_rt (DML only) and <schema>_mig (DDL) accounts.
+- KEY CONSTRAINT, it changes how deployment must be done: the runtime account has NO
+  CREATE and NO ALTER privilege, proven by a probe that was refused. So ddl-auto=update
+  cannot create anything at deploy time; every table and column must be applied ahead
+  of the deployment. Hibernate will not fail the boot, it will simply leave the gap.
+- Six of nine services need a database. cdn-service, npv-file-service and api-gateway
+  have no datasource, no JPA and no entity at all - verified, not assumed.
+- METHOD: did not hand-write DDL and did not trust the migration folder (only
+  npv-user-service has a Flyway runner; three other services carry SQL that nothing
+  executes). Booted each of the six built services against a fresh empty local schema
+  (.local-run/paraaaa-15-db/gen-schema.ps1), all six reached "Started", then dumped
+  structure plus the rows they seed at first boot.
+- Local dev schemas carry debris the current code does not create: npv_management_service
+  has leftover document/property_asset tables and npv_search_service a renamed
+  issued_search_reports. Confirmed against @Table/entity sources that nothing references
+  them, so they were deliberately NOT carried to the VPS.
+- APPLIED to the VPS: 30 tables - authorization 4, user 5, document 7, management 10,
+  search 3, notification 1. Column and index MD5 signatures computed identically on
+  both sides match for all six schemas, across MySQL 8.0.36 -> 8.4.13.
+- Seeded reference data carried deliberately, because the runtime account cannot run the
+  DDL-time initialization that creates it: 3 roles + roles_seq, 2 subscription types,
+  2 plans (BASIC PLAN, ONE TIME SEARCH) + 2 cycle mappings, coordinates_seq,
+  payment_logs_seq, search_payments_seq, the 7-row Flyway history for npv-user-service
+  and platform_settings support_email=info@pario.ng. Seeding was verified idempotent by
+  comparing a one-boot schema against the many-restart dev schema.
+- The four "apply explicitly" migrations are SATISFIED BY CONSTRUCTION on a fresh schema
+  and were correctly NOT run: certificate_of_submission.stamp_key_id varchar(64) NULL
+  exists, one_time_passcode.key_id varchar(64) NULL exists, document.document_type enum
+  already carries AGENT_AFFIDAVIT (note: ordered before OTHER, not appended as in the
+  file - harmless, values are stored by name), and subscriptions has no legacy
+  amount/subscription_cycle/subscription_type column at all so nothing needs widening.
+- END-TO-END PROOF with the real deployment credentials: the configtree values the
+  services will actually use (jdbc:mysql://mysql:3306/<schema>, user <schema>_rt) log in
+  and see 5/7/10 tables respectively. No credential value was printed.
+- REMOTE ACCESS: docker CANNOT publish a host port for a container on an internal
+  network - a ports: entry was added, validated, applied and produced no listener, so it
+  was reverted and the compose file restored to its original sha256
+  737f3580a05408558282f8958d7b2d5328bb97f705fa7f8dd07214e9dc001ef0. Instead installed
+  systemd unit npv-mysql-tunnel: socat on 127.0.0.1:3306 only, forwarding through
+  /usr/local/bin/npv-mysql-tunnel-connect which resolves the container IP PER CONNECTION
+  so a restart cannot leave a stale target. enabled + active; survived a container
+  restart with no intervention (the restart reused 172.20.0.3, so the changed-IP path is
+  by design rather than observed).
+- Port 3306 is NOT open to the internet. ufw still allows only 22/80/443 and the data
+  network is still internal. Access requires an SSH session, which is what the Board's
+  answer "A" asked for; no firewall port was opened.
+- Verified the operator's own path end to end FROM THIS WINDOWS HOST over the internet:
+  ssh -L 13306 -> 127.0.0.1:3306, root@% login to MySQL 8.4.13, all six schemas and both
+  seeded plans visible. .local-run/npv-ssh-client/tunnel-test.cjs.
+- Credentials file written to C:\Users\iremi\.npv\vps-mysql-access.md, outside any git
+  repository, ACL reduced to the owner only. Holds the plain admin password (64 chars)
+  plus Workbench/DBeaver/CLI steps. Assembled by make-creds.cjs, which renders the value
+  straight from the server into the file - it was never printed, never put on a command
+  line and never entered any transcript. Per-service account passwords were deliberately
+  NOT copied into it. Applied SQL baseline archived at
+  C:\Users\iremi\.npv\npv-db-baseline-20261208 as well as .local-run/paraaaa-15-db.
+- Harness notes for the next run: dash mis-parses a long quoted string that straddles its
+  8 KiB stdin read boundary, so use audit-bash.cjs (bash -s) for generated scripts and
+  emit long base64 in chunks; `docker exec -i` inside a script delivered on stdin will
+  swallow the rest of that script, so give query helpers < /dev/null and keep -i only for
+  an explicit file redirect; and an ssh2 port forward will deadlock behind execFileSync -
+  use spawn.
+- NOT done, flagged: ddl-auto is still `update` in all six services, which is wrong for a
+  deployment whose runtime account has no DDL rights - it should be none/validate, but
+  that is an application config change outside this task's ask. Offsite backups remain
+  deferred, so the encrypted archives and their age identity are both still on the VPS.
