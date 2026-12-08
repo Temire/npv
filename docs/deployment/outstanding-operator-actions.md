@@ -1,127 +1,107 @@
 # Outstanding operator actions
 
 As of 2026-12-08 the staging infrastructure is provisioned, secured, validated
-and running. Four items remain that genuinely cannot be done from the agent's
-access, because each is a custody or domain-ownership decision. Everything else
-is complete.
+and running, and **nothing is blocked on the operator**.
 
-Two of them are one command each.
+The two items that were blocking are done. The operator added the admin DNS
+record and ran `establish-durable-identities.py`; both were verified against the
+live host the same day, and the work they unblocked was completed in the same
+run (see [infrastructure-validation.md](infrastructure-validation.md)).
 
-Why these four and no others: the agent holds SSH root on the VPS and has used
-it to do all the provisioning. It deliberately does **not** hold the OpenBao
-unseal keys or root token — the task requires that recovery material stay in
-operator custody and never reach the agent — and it has no credentials at the
-domain registrar. Items 1 and 4 need access the agent does not have; items 2
-and 3 need exactly the custody the agent is required not to have. None of them
-is a gap in the provisioning work.
+One item remains open by the Board's own decision, and it is the only thing
+standing between this environment and real disaster recovery. It is recorded
+here rather than closed.
 
-## 1. Add the admin DNS record (1 minute, at whogohost)
+## Open: offsite backup destination (deferred by the Board)
 
-```
-npv-admin    A    77.216.203.42
-```
+Asked on 2026-12-08, answered "later". Nothing else depends on it, and the
+backup mechanism itself is complete and verified — but until it is done, the
+archives and the only key that opens them sit on the same machine they protect.
 
-Same target as the existing `npv.pario.ng` record. This was reported as added
-previously, but the record is still absent. Re-checked on 2026-12-08 directly
-against both authoritative nameservers for `pario.ng`:
+Two parts, and they are a single failure case:
 
-| Query | `nsc.go54.com` | `nsd.go54.com` |
-| --- | --- | --- |
-| `npv-admin.pario.ng` A | NXDOMAIN | NXDOMAIN |
-| `npv.pario.ng` A (control) | 77.216.203.42 | 77.216.203.42 |
+1. **No offsite copy.** Retention is 14 days, on the VPS only. Losing the VPS
+   loses every archive.
+2. **The backup key is also on the VPS.** Archives are encrypted to an age
+   recipient whose private half is stored in OpenBao on that same host.
+   `establish-durable-identities.py` printed the identity once so it could be
+   taken into external custody; whether that was stored is not something the
+   agent can verify, and `verify-restore.py` still reads it from OpenBao, so
+   assume it is still only here.
 
-The control row shows the nameservers, the zone and the query path all work, so
-this is not caching or a propagation delay — the record did not save. Worth
-checking the panel did not silently append the domain twice
-(`npv-admin.pario.ng.pario.ng`), which is the usual cause: the host field should
-contain only `npv-admin`.
+To close it: name an authenticated destination (an S3-compatible bucket, or
+another host) and add its credentials in Paperclip Secrets. The upload step then
+goes into `backup.sh` behind a dedicated least-privilege identity, and gets
+verified like the rest. Keeping the age identity somewhere separate from the
+OpenBao unseal keys is the other half; neither part helps much alone.
 
-Once it resolves, the certificate is one command:
-
-```sh
-sudo certbot --nginx -d npv-admin.pario.ng
-```
-
-Its Nginx vhost is already configured and already serves the security headers.
-Do not run certbot before the record resolves.
-
-## 2. Run the durable-identities script once (about 3 minutes, on the VPS)
-
-This is the step that takes you out of the loop permanently. Turn terminal
-session logging OFF first.
-
-As of 2026-12-08 this is the one item that blocks other work, and it now costs
-more than it did. The expired bootstrap token no longer only blocks writing new
-secrets — it also disables `verify-restore.py` and `verify-identities.py`, which
-read their inputs from OpenBao, and it means a host reboot would erase all
-runtime secret material under `/run/npv-secrets` with no way to restore it
-without your root token. To see the current state at any time:
-
-```sh
-sudo sh /opt/npv/scripts/health/provisioning-chain.sh
-```
-
-That prints which link is broken and the single command to fix it. After this
-item is done, it will say the chain is usable, and a reboot becomes safe
-(unseal, then `refresh-provisioner-token.py`).
-
-```sh
-sudo python3 /opt/npv/scripts/provision/establish-durable-identities.py
-```
-
-It asks for the initial root token at a hidden prompt, then:
-
-- creates a **provisioner AppRole** with a periodic token, scoped only to NPV
-  staging secret paths, stored root-only on the VPS. After this, provisioning
-  never needs the root token again. The original bootstrap token was
-  short-lived and expired after a few hours, which is what forced the root
-  token back into the loop.
-- creates a named **operator admin identity** (`npv-operator`, userpass) and
-  verifies its login. It prints the password once — store it.
-- prints the **age backup identity** once — store it (see item 3).
-- offers to revoke the initial root token. This is reversible: with a threshold
-  of your unseal keys you can mint a new one via `bao operator generate-root`.
-
-Then clear the scrollback. Do not send me any of these values; I do not need
-them and must not receive them.
-
-## 3. Put the age backup identity into external custody
-
-Item 2 prints it. Store it somewhere **separate from your OpenBao unseal keys**.
-
-This matters: backups are encrypted to a recipient whose private half currently
-exists only inside OpenBao on the same VPS as the backups themselves. If the VPS
-is lost, both the archives and the only key to them are lost together, so right
-now this is not disaster recovery. Once the identity is in external custody you
-may remove it from OpenBao if you prefer.
-
-The archives themselves are confirmed working: the timer is enabled, a real run
-succeeded, the restore sequence was verified by round trip, and real archives
-resist decryption by an unrelated key.
-
-## 4. Decide an offsite backup destination
-
-Local retention is 14 days on the VPS only. Supply an authenticated destination
-(object storage bucket, or another host) and the upload step will be added to
-`backup.sh` with a dedicated least-privilege identity. Until then, losing the
-VPS loses every backup regardless of item 3.
+Until both are done, treat the backups as protection against mistakes inside the
+VPS, not against loss of the VPS.
 
 ---
 
+## Closed on 2026-12-08
+
+### Admin DNS and certificate — done
+
+`npv-admin.pario.ng` A record now resolves to the VPS from both authoritative
+nameservers for `pario.ng` and from 1.1.1.1 and 8.8.8.8. The agent issued the
+certificate itself; no further involvement was needed.
+
+All three domains now serve HTTPS with a valid chain, the maintenance response,
+HSTS and the security headers, and redirect HTTP to HTTPS. The admin certificate
+is valid to 2027-03-08 and its renewal was dry-run successfully.
+
+### Durable identities — done
+
+The provisioner AppRole is on persistent disk. The practical effect is that the
+root token is out of the provisioning loop permanently: the agent now mints its
+own provisioning tokens, and did so in this run without operator involvement.
+The whole chain reports usable, and all 17 identity and least-privilege checks
+pass.
+
+Two things found and fixed afterwards, both of which that step exposed:
+
+- A **policy gap, not a credential problem.** `verify-identities.py` aborted on
+  an uncaught 403 while trying to `DELETE` its own synthetic test secret. The
+  provisioner policy deliberately grants no delete capability, so the verifier
+  was asking for a privilege that provisioning itself never needs. The verifier
+  now clears the probe by writing a new version, and asserts the deletion and
+  history-destruction refusals instead of tripping over them.
+- Both verifiers reported any 403 as "the provisioning token expired or was
+  revoked". That is the wrong default suspect and it cost real time: a valid
+  token was reported as expired, which points an operator at the root token when
+  nothing is wrong with the token. They now check the token before blaming it,
+  and say "policy gap" when that is what it is.
+
 ## Not blocking, for awareness
 
-- A host reboot has not been performed. Encrypted swap, the sysctl settings and
-  container restart policies are configured for it and were verified from
-  configuration. **Please do item 2 before rebooting.** Until then a reboot
-  erases every runtime secret under `/run/npv-secrets` — tmpfs by design — and
-  re-materializing it needs a provisioning token that currently cannot be minted
-  without your root token, so the machine would come back with a validated
-  secrets chain that only you can restore. After item 2, reboot recovery is two
-  commands: unseal (`docker compose exec openbao bao operator unseal`, twice,
-  two different keys) then
-  `sudo python3 /opt/npv/scripts/provision/refresh-provisioner-token.py`.
+- **A host reboot still has not been performed, and still needs you — briefly.**
+  OpenBao has no auto-unseal, by design and by the task's requirements, so a
+  reboot leaves it sealed until someone supplies two unseal keys. That is the
+  only step that needs *you*:
+
+  ```sh
+  cd /opt/npv/infrastructure
+  sudo docker compose exec openbao bao operator unseal   # twice, two different keys
+  ```
+
+  The provisioning token then re-mints itself from the durable AppRole, ten
+  minutes after boot and twice daily (`npv-provisioner-token.timer`), with no
+  root token. The rest of `/run/npv-secrets` is tmpfs and is rebuilt *from* that
+  token rather than by it, so two agent-runnable commands follow — bringing the
+  stack up and re-minting the service identities. The full ordered sequence is
+  in [server-operations.md](server-operations.md); none of it needs you, and
+  `sudo sh /opt/npv/scripts/health/provisioning-chain.sh` reports exactly where
+  it has got to.
+- Encrypted swap, the sysctl settings and container restart policies are
+  configured for a reboot and verified from configuration, not by rebooting.
+  MySQL and Elasticsearch persistence across container restarts *was* verified
+  by round trip. An OpenBao container restart was deliberately not tested,
+  because it seals and would need your keys to recover.
 - IPv6 exposure was confirmed from the firewall ruleset rather than an external
   IPv6 probe, because the agent's vantage point has no IPv6 egress. Only 22, 80
-  and 443 are globally reachable on either address family.
+  and 443 are globally reachable on either address family; re-verified
+  externally on 2026-12-08.
 - `secret/npv/staging/shared` is deliberately empty. Nothing requires it yet and
   no placeholder values were invented.

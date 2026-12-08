@@ -3,8 +3,10 @@
 
 Every credential is read from OpenBao and handed to a client through a tmpfs
 option file or stdin, never an argument or container environment entry. Read-only
-except for one temporary table in the service's own schema and one synthetic KV
-entry, both removed before exit. Exit status is non-zero if any check fails.
+except for one temporary table in the service's own schema, which is dropped
+before exit, and one synthetic KV entry, whose value is superseded before exit
+(the provisioner has no delete capability, by design).
+Exit status is non-zero if any check fails.
 """
 import json
 import os
@@ -36,6 +38,24 @@ def bao(path, data=None, token=None, method=None):
     with urllib.request.urlopen(req, context=CTX, timeout=30) as res:
         body = res.read()
         return json.loads(body) if body else {}
+
+
+def denied(method, path, token):
+    """True when OpenBao refuses the call outright, rather than performing it."""
+    try:
+        bao(path, {} if method in ('POST', 'PUT') else None, token=token, method=method)
+        return False
+    except urllib.error.HTTPError as exc:
+        return exc.code == 403
+
+
+def token_is_valid(token):
+    """Separate 'the token is bad' from 'the policy does not allow this call'."""
+    try:
+        bao('auth/token/lookup-self', token=token)
+        return True
+    except urllib.error.HTTPError:
+        return False
 
 
 def mysql_as(user, host_password, sql, schema=None):
@@ -114,14 +134,19 @@ def main():
     bao('secret/data/' + probe, {'data': {'probe': 'synthetic-value'}}, token=token)
     got = bao('secret/data/' + probe, token=token)['data']['data']['probe']
     check('openbao stores and returns a synthetic secret', got == 'synthetic-value')
-    # Soft delete on the data path; the provisioner is deliberately not granted
-    # metadata capabilities, so version history is not its to destroy.
-    bao('secret/data/' + probe, token=token, method='DELETE')
-    try:
-        bao('secret/data/' + probe, token=token)
-        check('openbao synthetic secret removed after test', False)
-    except urllib.error.HTTPError as exc:
-        check('openbao synthetic secret removed after test', exc.code == 404)
+    # The probe is cleared by writing a new version, not by DELETE. The
+    # provisioner policy deliberately grants create/read/update and neither
+    # delete nor metadata destruction on this subtree, so a verification run must
+    # not need a privilege that provisioning itself never needs. The value under
+    # test is synthetic, so the superseded version left in history discloses
+    # nothing. Asserting the refusals keeps that least privilege from drifting.
+    bao('secret/data/' + probe, {'data': {'probe': 'cleared'}}, token=token)
+    check('openbao synthetic value superseded after test',
+          bao('secret/data/' + probe, token=token)['data']['data']['probe'] == 'cleared')
+    check('provisioner is refused deletion of a stored secret',
+          denied('DELETE', 'secret/data/' + probe, token))
+    check('provisioner is refused destruction of secret history',
+          denied('DELETE', 'secret/metadata/' + probe, token))
 
     role_id = bao('auth/approle/role/npv-npv-user-service/role-id', token=token)['data']['role_id']
     secret_id = bao('auth/approle/role/npv-npv-user-service/secret-id', {}, token=token)['data']['secret_id']
@@ -157,9 +182,23 @@ if __name__ == '__main__':
         sys.exit(main())
     except urllib.error.HTTPError as exc:
         if exc.code == 403:
+            # A 403 means either the token is unusable or the policy does not
+            # permit this particular call. Those need opposite responses, and
+            # guessing "expired token" sends an operator looking for the root
+            # token when nothing is wrong with the token at all.
+            token_file = Path('/run/npv-secrets/provisioner.token')
+            usable = token_file.is_file() and token_is_valid(token_file.read_text().strip())
+            if usable:
+                raise SystemExit(
+                    'The provisioning token is valid, but OpenBao refused %s.\n'
+                    'This is a POLICY gap, not a credential problem: the npv-provisioner '
+                    'policy grants no capability for that path. Fix the policy (or the '
+                    'call), not the token.' % (exc.url or 'a request'))
             raise SystemExit(
                 'OpenBao rejected the provisioning token (expired or revoked), so the '
                 'stored identities could not be read.\n'
+                'Mint a fresh one: sudo python3 '
+                '/opt/npv/scripts/provision/refresh-provisioner-token.py\n'
                 'Diagnose the chain: sudo sh /opt/npv/scripts/health/provisioning-chain.sh')
         raise SystemExit('Verification aborted: OpenBao returned HTTP %d' % exc.code)
     except Exception as exc:

@@ -79,14 +79,39 @@ esac
 
 # --- 4. Runtime material that depends on that token -------------------------
 count() { [ -d "$1" ] && find "$1" -mindepth 1 -maxdepth 1 | wc -l || echo 0; }
-state 'Service AppRole identities (tmpfs)' "$(count "$RUNTIME/identities") present"
+# Service AppRole secret IDs are deliberately short lived - 24h and 10 uses -
+# and are minted to be consumed at service start. Reporting only how many files
+# exist would call nine expired identities "present", which is the kind of
+# half-truth this script exists to prevent, so report their age as well.
+identities=$(count "$RUNTIME/identities")
+stale=0
+if [ -d "$RUNTIME/identities" ] && [ "$identities" -gt 0 ]; then
+  stale=$(find "$RUNTIME/identities" -mindepth 1 -maxdepth 1 -mmin +1440 | wc -l)
+fi
+if [ "$identities" -gt 0 ] && [ "$stale" -eq "$identities" ]; then
+  state 'Service AppRole identities (tmpfs)' "$identities present, ALL past their 24h life"
+elif [ "$stale" -gt 0 ]; then
+  state 'Service AppRole identities (tmpfs)' "$identities present, $stale past their 24h life"
+else
+  state 'Service AppRole identities (tmpfs)' "$identities present"
+fi
 state 'Materialized config trees (tmpfs)'  "$(count "$RUNTIME/backend") present"
 state 'Infrastructure credentials (tmpfs)' "$(count "$RUNTIME/infrastructure") present"
 
 # --- 5. The one next command ------------------------------------------------
 echo
 if [ "$token_state" = valid ]; then
-  echo 'NEXT: nothing - the provisioning chain is usable.'
+  if [ "$stale" -gt 0 ]; then
+    echo 'NEXT: nothing to repair - the provisioning chain is usable.'
+    echo
+    echo "Note: $stale service identity file(s) are older than the 24h secret-ID"
+    echo 'life, so they can no longer log in. This is by design; they are minted'
+    echo 'to be used immediately. Re-mint them when you next deploy services:'
+    echo '  sudo python3 /opt/npv/scripts/provision/service-identities.py'
+    echo 'Already-materialized config trees are unaffected and keep working.'
+  else
+    echo 'NEXT: nothing - the provisioning chain is usable.'
+  fi
   exit 0
 fi
 if [ "$approle" = yes ]; then

@@ -55,9 +55,23 @@ def identity_from_openbao():
         with urllib.request.urlopen(req, context=ctx, timeout=30) as res:
             values = json.load(res)['data']['data']
     except urllib.error.HTTPError as exc:
-        reason = ('the provisioning token was rejected (expired or revoked)'
-                  if exc.code == 403 else 'OpenBao returned HTTP %d' % exc.code)
-        raise SystemExit(CHAIN_HINT % reason)
+        if exc.code != 403:
+            raise SystemExit(CHAIN_HINT % ('OpenBao returned HTTP %d' % exc.code))
+        # Distinguish an unusable token from a policy that no longer grants this
+        # path; the two have different fixes and the token is the wrong default
+        # suspect.
+        lookup = urllib.request.Request(
+            'https://127.0.0.1:8200/v1/auth/token/lookup-self',
+            headers={'X-Vault-Token': token_file.read_text().strip()})
+        try:
+            urllib.request.urlopen(lookup, context=ctx, timeout=15).read()
+            raise SystemExit(CHAIN_HINT % (
+                'the provisioning token is valid but is not permitted to read the '
+                'backup identity, which is a policy gap rather than a token problem'))
+        except urllib.error.HTTPError:
+            raise SystemExit(CHAIN_HINT % (
+                'the provisioning token was rejected (expired or revoked); mint a '
+                'fresh one with refresh-provisioner-token.py'))
     except urllib.error.URLError as exc:
         raise SystemExit(CHAIN_HINT % ('OpenBao unreachable (%s)' % exc.reason))
     if not values.get('identity'):

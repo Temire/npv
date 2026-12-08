@@ -310,3 +310,164 @@ authoritative nameservers for `pario.ng` — `nsc.go54.com` (209.97.188.201) and
 same query for `npv.pario.ng` returned `77.216.203.42` from both, so the
 nameservers, the zone and the query path are all working. The record is absent
 at the authority, which rules out caching or propagation delay.
+
+## Completion run, 2026-12-08 (operator items cleared)
+
+This section supersedes, in the two sections above it, the statements that the
+provisioner AppRole is absent, that the provisioning token cannot be minted
+without the root token, that a reboot is unsafe for that reason, and that
+`npv-admin.pario.ng` has no A record. All four are now false. Everything else
+recorded earlier still stands.
+
+The operator added the admin DNS record and ran
+`establish-durable-identities.py`. Each was verified against the live host
+before being relied on, and the work they unblocked was completed in the same
+run. No operator action is outstanding.
+
+### Provisioning chain, now closed without the root token
+
+`refresh-provisioner-token.py` minted a provisioning token from the durable
+AppRole with no root token and no operator present. Resulting state:
+
+```
+OpenBao                                      initialized, unsealed
+Provisioner AppRole (persistent disk)        present
+Provisioning token                           valid
+Service AppRole identities (tmpfs)           9 present
+Materialized config trees (tmpfs)            13 present
+Infrastructure credentials (tmpfs)           4 present
+
+NEXT: nothing - the provisioning chain is usable.
+```
+
+The minted token is periodic: policies `default, npv-provisioner`, period
+86400s, renewable indefinitely, value never printed.
+
+### Identity and least-privilege verification: 17 of 17
+
+`verify-identities.py` now completes. Previously it aborted part-way. All six
+service MySQL identities authenticate as their own `_rt` runtime user against
+their own schema and are refused DDL and other schemas; the migration identity
+may evolve its own schema only; the Elasticsearch search identity reads cluster
+health and its own index but is refused an unrelated index and user
+administration; a synthetic secret round-trips through OpenBao; a service
+AppRole reads only its own secret and is refused another service's secret, the
+infrastructure credentials, and anything at all after revocation.
+
+Two defects were found and fixed in the process.
+
+**A policy gap misreported as a credential failure.** The verifier aborted on an
+uncaught 403 from `DELETE secret/data/npv/staging/validation/probe`. The token
+was fine — `auth/token/lookup-self` returned 86320s remaining — and
+`sys/capabilities-self` showed `create, read, update` on the data path and
+`list, read` on metadata, with no delete anywhere. The verifier was asking for a
+privilege provisioning does not need and should not have. Fixed in the verifier,
+not the policy: the probe is cleared by writing a new version, and the deletion
+and history-destruction refusals are now asserted as checks, so that least
+privilege cannot drift unnoticed. The superseded probe version left in KV
+history holds a synthetic value only.
+
+**A 403 was always blamed on the token.** Both `verify-identities.py` and
+`verify-restore.py` reported any 403 as "the provisioning token was rejected
+(expired or revoked)". That is the wrong default suspect and it misdirected the
+previous run's diagnosis: a valid token was reported as expired, which sends an
+operator looking for the root token. Both now call `auth/token/lookup-self`
+before attributing the failure, and report a policy gap as a policy gap.
+
+### Backup now captures a consistent snapshot, and will keep doing so
+
+`verify-restore.py` passes all 14 checks on a fresh archive, including decryption
+with the stored identity, manifest digests for every member, a 3,770,840-byte
+MySQL dump containing all six service schemas, an Elasticsearch snapshot
+reporting SUCCESS, the uploaded document tree, infrastructure configuration, and
+the absence of any runtime secret material in the archive.
+
+The OpenBao capture improved materially. With a usable token, `backup.sh` takes a
+real Raft API snapshot — the new archive carries `openbao.snap`
+(`raft-api-snapshot`, gzip, 73,728 bytes uncompressed) instead of
+`openbao-raft.tar`, a copy of the raft directory taken while the service is
+running. Both are accepted by the verifier, which names which one it found.
+
+That difference had been silently degrading nightly. **Finding: the provisioning
+token is periodic with a 24-hour period and nothing was renewing it**, so it
+lapsed about a day after being minted, and a lapsed token is not loud — the
+backup falls back to the directory copy and the verifiers abort. The 02:30 UTC
+run on 2026-12-08 degraded exactly that way. Closed by
+`deployment/scripts/provision/schedules.sh`, which installs:
+
+- `npv-provisioner-token.timer` — re-mints from the durable AppRole at 01:00 and
+  13:00 UTC and ten minutes after boot, `Persistent=true`. Two runs a day
+  against a 24-hour period means one missed run cannot lapse the token.
+- `npv-backup.service` — gains
+  `ExecStartPre=-/usr/bin/python3 .../refresh-provisioner-token.py`. The leading
+  `-` is deliberate: a sealed OpenBao must still produce a backup through the
+  documented fallback rather than no backup at all.
+
+Verified live: the unit runs clean through systemd (`Result=success`,
+`ExecMainStatus=0`), the chain reports usable afterwards, both timers are
+enabled and scheduled, and a second run of the script is a no-op. The script
+also brings the two pre-existing backup units into source control, which they
+were not before; they had existed only on the host.
+
+Also confirmed: `openbao-snapshot.py` requires a destination argument and exits
+non-zero without one. An earlier reading of "Snapshot unavailable: IndexError"
+as a product defect was wrong — the invocation was missing its argument. With a
+destination it writes a valid gzip snapshot. No change made.
+
+### Admin domain, now live
+
+Certificate issued and deployed for `npv-admin.pario.ng`, valid
+2026-12-08 to 2027-03-08, issuer Let's Encrypt `YE2`. `certbot renew --dry-run`
+for that certificate succeeded; `certbot.timer` is active. `nginx -t` passes.
+
+Externally measured, from outside the VPS, for all three domains:
+
+| Domain | HTTPS | TLS verify | HTTP | Redirect target |
+| --- | --- | --- | --- | --- |
+| `npv.pario.ng` | 503 maintenance | 0 (valid) | 301 | `https://npv.pario.ng/` |
+| `npv-admin.pario.ng` | 503 maintenance | 0 (valid) | 301 | `https://npv-admin.pario.ng/` |
+| `npv-api.pario.ng` | 503 maintenance | 0 (valid) | 301 | `https://npv-api.pario.ng/` |
+
+The 503 is the intended maintenance response until the application services are
+deployed. The admin 503 itself carries `Strict-Transport-Security:
+max-age=15552000`, `X-Content-Type-Options: nosniff`, `X-Frame-Options:
+SAMEORIGIN` and `Referrer-Policy: strict-origin-when-cross-origin`.
+
+### Network exposure, re-verified externally
+
+Probed from outside the VPS after the admin vhost went live. Reachable: 22, 80,
+443 only. Filtered or refused: 2375, 2376, 3306, 8200, 8490, 8590, 8591, 8592,
+8593, 8594, 8595, 8596, 8900, 9200, 9300. On the host, OpenBao listens on
+`127.0.0.1:8200` only; MySQL and Elasticsearch have no host listener at all and
+are reachable only on the private Docker network.
+
+### Resource consumption, measured 2026-12-08 at idle
+
+| Component | Memory | Limit | CPU |
+| --- | --- | --- | --- |
+| MySQL | 240.9 MiB | 1.5 GiB | 1.87% |
+| Elasticsearch | 1.048 GiB | 2 GiB | 3.13% |
+| OpenBao | 82.04 MiB | 512 MiB | 6.14% |
+
+Host: 2.5 GiB used of 11 GiB, 9.2 GiB available, 2.9 GiB in cache. Swap 4 GiB
+encrypted, 0 B used. Disk 13 GiB used of 193 GiB, 181 GiB free. Load average
+1.98 / 1.09 / 0.60 — the backup run and restore verification were active during
+measurement. Elasticsearch cluster `green`, 1 node, 4 of 4 shards active, 0
+unassigned. All three containers healthy.
+
+Infrastructure therefore idles at about 1.37 GiB against a 3.35 GiB planning
+budget, leaving the 4.5 GiB reserved for the nine Spring Boot services intact
+with headroom to spare.
+
+### Still outstanding after this run
+
+- **Offsite backups and external custody of the age backup identity.** Deferred
+  by the Board on 2026-12-08. This is the one real gap: the archives and the key
+  that opens them are both on the VPS. See
+  [outstanding-operator-actions.md](outstanding-operator-actions.md).
+- **A host reboot has not been performed.** It now needs only two unseal keys
+  from the operator; the runtime secret material re-mints itself on a timer.
+- **An OpenBao container restart has not been tested**, for the same reason: it
+  seals, and recovery needs operator-held keys. MySQL and Elasticsearch
+  persistence across container restarts was verified by round trip earlier.
+- Application services are not deployed. That is the next task, not this one.

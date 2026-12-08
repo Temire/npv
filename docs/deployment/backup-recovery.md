@@ -35,7 +35,36 @@ I/O so a backup cannot starve the application workload.
 
 Local retention is 14 days (`-mtime +14`). A manual run through
 `systemctl start npv-backup.service` completed with `Result=success` and
-`ExecMainStatus=0`, producing a 37 MB archive.
+`ExecMainStatus=0`.
+
+Both units are installed by `deployment/scripts/provision/schedules.sh`, which
+is idempotent and is the source of truth for them.
+
+### The OpenBao capture depends on a usable provisioning token
+
+`backup.sh` prefers a consistent Raft API snapshot (`openbao.snap`) and falls
+back to copying the raft directory while the service runs
+(`openbao-raft.tar`). The snapshot needs a provisioning token; the fallback does
+not. Both are restorable and `verify-restore.py` names which one it found, but
+the snapshot is the one to want.
+
+This degraded silently until 2026-12-08. The provisioning token is periodic with
+a 24-hour period and nothing renewed it, so it lapsed about a day after being
+minted and every subsequent backup quietly used the fallback — including the
+02:30 UTC run on 2026-12-08. Two changes close it:
+
+- `npv-provisioner-token.timer` re-mints the token from the durable provisioner
+  AppRole at 01:00 and 13:00 UTC and ten minutes after boot, `Persistent=true`.
+  Two runs a day against a 24-hour period mean one missed run cannot lapse it.
+  No root token is involved.
+- `npv-backup.service` runs
+  `ExecStartPre=-/usr/bin/python3 /opt/npv/scripts/provision/refresh-provisioner-token.py`
+  first. The leading `-` is deliberate: if OpenBao is sealed, the backup must
+  still run through the fallback rather than not run at all.
+
+So after a reboot, an unsealed OpenBao yields snapshots again automatically; a
+still-sealed one yields fallback archives rather than silence. Check with
+`sudo sh /opt/npv/scripts/health/provisioning-chain.sh`.
 
 ## Restore procedure
 

@@ -80,16 +80,37 @@ vm.max_map_count=1048576. Docker uses bounded local logs. Security updates are
 automatic without automatic reboot; schedule and validate kernel reboots with
 operator unseal participation. System timezone remains Europe/Berlin with NTP.
 
-Nginx customer/API sites have Let's Encrypt certificates and deliver the full
-security-header set. Admin DNS is still absent: as of 2026-12-07 the
-authoritative nameservers for pario.ng (`nsc.go54.com`, `nsd.go54.com`) return
-NXDOMAIN for `npv-admin.pario.ng`. Add `npv-admin A 77.216.203.42`, the same
-target as the existing npv.pario.ng record, then issue its certificate with
-`certbot --nginx -d npv-admin.pario.ng`. Do not attempt issuance before the
-record resolves. Do not change the root domain, nameservers, email or unrelated
-records.
-All sites currently return maintenance responses. The Certbot account currently
-has no email; the operator can add a renewal contact later. The timer is enabled.
+Reboot recovery as of 2026-12-08, in order. Only the first step needs the
+operator; none of it needs the root token.
+
+1. OpenBao comes back sealed by design. Unseal it:
+   `cd /opt/npv/infrastructure && sudo docker compose exec openbao bao operator
+   unseal`, twice, two different keys.
+2. The provisioning token re-mints itself from the durable AppRole —
+   `npv-provisioner-token.timer` runs ten minutes after boot and twice daily. To
+   not wait: `sudo python3
+   /opt/npv/scripts/provision/refresh-provisioner-token.py`.
+3. `/run/npv-secrets` is tmpfs, so everything else in it was erased by the
+   reboot and is rebuilt from that token, not by it:
+   `sudo sh /opt/npv/scripts/infrastructure.sh start` re-materializes the four
+   infrastructure credentials and brings the data plane up, and
+   `sudo python3 /opt/npv/scripts/provision/service-identities.py` re-mints the
+   nine service identities. Per-service config trees are materialized by
+   `service-configtree.py` at service start, which is where they belong.
+
+Confirm with `sudo sh /opt/npv/scripts/health/provisioning-chain.sh`, which
+reports each link and the single next command, and flags service identities that
+have aged past their 24-hour secret-ID life. Both timers are installed
+idempotently by `/opt/npv/scripts/provision/schedules.sh`.
+
+All three Nginx sites — customer, admin and API — have Let's Encrypt
+certificates and deliver the full security-header set. The admin A record was
+added on 2026-12-08 and its certificate issued the same day (valid to
+2027-03-08, renewal dry-run passed). Do not change the root domain, nameservers,
+email or unrelated records.
+All sites currently return maintenance responses until the application services
+are deployed. The Certbot account currently has no email; the operator can add a
+renewal contact later. The timer is enabled.
 
 Upgrade deliberately: review compatible patch versions, pull exact versions,
 record registry digests, test backup/restore, update Compose, then recreate one
