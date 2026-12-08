@@ -222,3 +222,17 @@ origin/infrastructure/paraaaa-14; all 23 deployed scripts byte-identical to comm
 offsite backups remain, deferred by the Board - until then the archives and their decryption key are
 both on the VPS. Do not repeat completed installs; do not reboot or restart OpenBao without the
 operator, and never request or accept unseal keys or the root token.
+
+Latest PARAAAA-13 2026-12-08 (pushed): the five secrets commits are now on origin/dev as
+e074169 (fast-forward from 487f1eb, 118 files), verified identical to local dev. Read the final
+TASK_STATE.md section. Correct two stale beliefs before acting: (1) PR #8 is CLOSED and MERGED
+(6 December, head 487f1eb) and origin/main is its merge commit 69bde44, so it can never carry
+these commits; (2) the route to main is now PR #9 (dev -> main, head e074169, mergeable clean),
+which the Board opened themselves - do not try to create another PR for Temire:dev, GitHub
+refuses it as a duplicate. PR #9 had no description; the merge-critical detail is in comment
+7517207611. Merging #9 is a Board action and was not done. Anyone merging this must know services
+now FAIL TO START with no secrets provided (no fallbacks left in application.yml) and that
+migrations V20261207100000 and V20261207210000 must be applied, the document-service one
+explicitly. Phase 5 (dynamic DB credentials) remains unstarted per the phase-4-only decision. No
+real secret value was generated, replaced or rotated. For future pushes: the managed launcher
+needs the patched-copy workaround for git.exe, written WITHOUT a BOM.
