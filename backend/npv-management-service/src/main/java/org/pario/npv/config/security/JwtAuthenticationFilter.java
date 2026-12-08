@@ -1,5 +1,6 @@
 package org.pario.npv.config.security;
 
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -61,6 +62,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 throw new UserUnauthorizedException("User is not authorized");
             }
             filterChain.doFilter(request, response);
+        } catch (JwtException unverifiable) {
+            // A token this service cannot verify is a failed authentication, not a
+            // server fault. This is reached whenever a token names a key id the
+            // keyring no longer holds - which is the ordinary state of a token
+            // signed with a retired key once a rotation has completed - and when a
+            // signature does not match. Left to the generic handler below these
+            // surface as HTTP 500, so a client is told the server is broken instead
+            // of being told to authenticate again, and a key retirement would look
+            // like an outage to everyone still holding an old token.
+            // Deliberately one uninformative message: a caller must not learn
+            // whether the key id was unknown or the signature merely wrong.
+            handlerExceptionResolver.resolveException(request, response, null,
+                    new UserUnauthorizedException("User is not authorized"));
         } catch (Exception exception) {
             handlerExceptionResolver.resolveException(request, response, null, exception);
         }
