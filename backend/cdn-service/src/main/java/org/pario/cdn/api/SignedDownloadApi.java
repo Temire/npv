@@ -9,6 +9,7 @@ import java.util.Base64;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
+import org.pario.cdn.config.ReloadableSecrets;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -25,22 +26,34 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/cdn")
 public class SignedDownloadApi {
-  private final Path storageRoot;
-  private final byte[] signingSecret;
+  static final String SIGNING_SECRET = "app.cdn.link-signing-secret";
 
-  public SignedDownloadApi(@Value("${app.cdn.dir}") String storageDirectory,
-      @Value("${app.cdn.link-signing-secret:}") String signingSecret) {
+  private final Path storageRoot;
+  private final ReloadableSecrets secrets;
+
+  // Explicit, because of the test constructor below. With two candidates Spring
+  // stops auto-selecting and looks for a no-argument constructor instead, which
+  // does not exist, and the service fails to start.
+  @org.springframework.beans.factory.annotation.Autowired
+  public SignedDownloadApi(@Value("${app.cdn.dir}") String storageDirectory, ReloadableSecrets secrets) {
     this.storageRoot = Paths.get(storageDirectory).toAbsolutePath().normalize();
-    this.signingSecret = signingSecret.getBytes(StandardCharsets.UTF_8);
+    // Read through the holder at verification time rather than captured here, so
+    // the signing secret can be rotated without restarting this service. See
+    // ReloadableSecrets.
+    this.secrets = secrets;
+  }
+
+  SignedDownloadApi(String storageDirectory, String signingSecret) {
+    this(storageDirectory, ReloadableSecrets.fixed(java.util.Map.of(SIGNING_SECRET, signingSecret)));
   }
 
   @GetMapping("/{fileName:.+}")
   public ResponseEntity<Resource> download(@PathVariable String fileName,
       @RequestParam long expires, @RequestParam String signature) throws Exception {
     long now = System.currentTimeMillis() / 1000;
-    if (signingSecret.length < 32 || !fileName.matches("[A-Za-z0-9._-]+")
+    if (!fileName.matches("[A-Za-z0-9._-]+")
         || fileName.equals(".") || fileName.equals("..") || expires < now || expires > now + 600
-        || !MessageDigest.isEqual(sign(fileName, expires), decode(signature))) {
+        || !signatureMatches(fileName, expires, decode(signature))) {
       return ResponseEntity.notFound().build();
     }
     Path file = storageRoot.resolve(fileName).normalize();
@@ -76,9 +89,34 @@ public class SignedDownloadApi {
     };
   }
 
-  private byte[] sign(String fileName, long expires) throws Exception {
+  /**
+   * Accepts a signature made with any secret currently in force, which during a
+   * rotation means the new secret and, for the length of the grace window, the
+   * one it replaced.
+   *
+   * <p>Both are needed. file-service signs a link and the browser presents it to
+   * this service up to 600 seconds later, so at the moment a new secret arrives
+   * there are already-issued links in flight signed with the old one. Verifying
+   * against the new secret alone would turn every one of those into a 404 - a
+   * rotation would be an outage, which is the thing reloading without a restart
+   * is supposed to avoid.
+   */
+  private boolean signatureMatches(String fileName, long expires, byte[] presented) throws Exception {
+    boolean matched = false;
+    for (String candidate : secrets.accepted(SIGNING_SECRET)) {
+      byte[] key = candidate.getBytes(StandardCharsets.UTF_8);
+      if (key.length < 32) continue;
+      // No early return: every acceptable key is compared, and with a
+      // constant-time comparison, so neither the time taken nor the result
+      // reveals which key matched.
+      if (MessageDigest.isEqual(sign(key, fileName, expires), presented)) matched = true;
+    }
+    return matched;
+  }
+
+  private byte[] sign(byte[] key, String fileName, long expires) throws Exception {
     Mac mac = Mac.getInstance("HmacSHA256");
-    mac.init(new SecretKeySpec(signingSecret, "HmacSHA256"));
+    mac.init(new SecretKeySpec(key, "HmacSHA256"));
     return mac.doFinal((fileName + "\n" + expires).getBytes(StandardCharsets.UTF_8));
   }
 

@@ -3,7 +3,6 @@ package org.pario.npv.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -46,11 +45,17 @@ class CertificateContentServiceTest {
     @Mock private PropertyAssets propertyAssets;
     @Mock private Documents documents;
 
-    @InjectMocks private CertificateContentService service;
+    private CertificateStampKeys stampKeys;
+    private CertificateContentService service;
 
     @BeforeEach
     void configure() {
-        ReflectionTestUtils.setField(service, "signingKey", "test-signing-key");
+        // A real keyring rather than a mock: what a stamp code is derived with is the
+        // behaviour under test, not a collaborator to stub. With only the single
+        // pre-versioning key set, this is exactly how the service is configured today.
+        stampKeys = new CertificateStampKeys();
+        stampKeys.setSigningKey("test-signing-key");
+        service = new CertificateContentService(certificates, propertyAssets, documents, stampKeys);
         ReflectionTestUtils.setField(service, "verificationBaseUrl", "https://portal.example/verify-certificate");
     }
 
@@ -197,13 +202,96 @@ class CertificateContentServiceTest {
         Certificate issued = certificate();
         asset();
         submitted(DocumentType.SURVEY_PLAN);
-        ReflectionTestUtils.setField(service, "signingKey", "");
+        stampKeys.setSigningKey("");
 
         var content = service.byPropertyId(42L);
 
         assertNull(content.getVerificationCode());
         assertFalse(content.getVerificationUrl().contains("code="));
         assertFalse(service.codeMatches(issued, "anything"));
+    }
+
+    // ---------------------------------------------------------------------------------
+    // Stamp key versioning. The requirement these cover: a stamp key can be replaced for
+    // new certificates WITHOUT invalidating certificates already issued and printed,
+    // which cannot be reissued because nobody knows who holds a printed copy.
+    // ---------------------------------------------------------------------------------
+
+    @Test
+    void aCertificateIssuedBeforeVersioningVerifiesUnchangedUnderTheLegacyKey() {
+        Certificate issued = certificate();
+        issued.setStampKeyId(null); // every certificate in the existing database
+
+        String code = service.verificationCode(issued);
+
+        assertNotNull(code);
+        assertTrue(service.codeMatches(issued, code));
+        // Filing the same key under an explicit id must not change the code it derives,
+        // or adopting versioning would itself invalidate every certificate in circulation.
+        stampKeys.setSigningKeys(java.util.Map.of("v1", "test-signing-key"));
+        assertEquals(code, service.verificationCode(issued),
+                "adopting the keyring must leave existing codes byte for byte identical");
+    }
+
+    @Test
+    void afterARotationAlreadyIssuedCertificatesStillVerifyAndNewOnesUseTheNewKey() {
+        Certificate old = certificate();
+        old.setStampKeyId("v1");
+        String codeIssuedUnderV1 = service.verificationCode(old);
+        assertNotNull(codeIssuedUnderV1);
+
+        // The rotation: ADD a key, point new issuance at it, keep the old one.
+        stampKeys.setSigningKeys(new java.util.LinkedHashMap<>(java.util.Map.of(
+                "v1", "test-signing-key", "v2", "a-different-stamp-key")));
+        stampKeys.setActiveSigningKeyId("v2");
+
+        assertEquals("v2", stampKeys.activeKeyId(), "new certificates must be stamped with the new key");
+        assertEquals(codeIssuedUnderV1, service.verificationCode(old),
+                "a certificate already in someone's hands must keep the stamp it was issued with");
+        assertTrue(service.codeMatches(old, codeIssuedUnderV1));
+
+        Certificate fresh = new Certificate();
+        fresh.setCertificateNo(old.getCertificateNo());
+        fresh.setPropertyId(old.getPropertyId());
+        fresh.setUserId(old.getUserId());
+        fresh.setRegisteredDate(old.getRegisteredDate());
+        fresh.setStampKeyId(stampKeys.activeKeyId());
+
+        // Same certificate identity, different key: the codes must differ, which is the
+        // whole reason the id has to be recorded rather than inferred.
+        assertFalse(codeIssuedUnderV1.equals(service.verificationCode(fresh)));
+        assertFalse(service.codeMatches(fresh, codeIssuedUnderV1),
+                "a code from the old key must not verify against a certificate stamped with the new one");
+    }
+
+    @Test
+    void aCertificateWhoseKeyHasBeenDroppedFailsRatherThanBeingRestampedUnderTheCurrentKey() {
+        Certificate issued = certificate();
+        issued.setStampKeyId("v1");
+        String codeIssuedUnderV1 = service.verificationCode(issued);
+
+        // An operator replaced the key instead of adding one - the mistake this design
+        // exists to make visible.
+        stampKeys.setSigningKeys(java.util.Map.of("v2", "a-different-stamp-key"));
+        stampKeys.setSigningKey("");
+        stampKeys.setActiveSigningKeyId("v2");
+
+        assertNull(service.verificationCode(issued),
+                "with its key gone the certificate has no verifiable code");
+        assertFalse(service.codeMatches(issued, codeIssuedUnderV1),
+                "silently re-deriving under the current key would accept a stamp the certificate never carried");
+    }
+
+    @Test
+    void theActiveKeyIdDefaultsToTheLegacyOneSoNothingHasToBeConfiguredToDeployThis() {
+        CertificateStampKeys defaults = new CertificateStampKeys();
+        defaults.setSigningKey("test-signing-key");
+
+        assertEquals("v1", defaults.activeKeyId());
+        assertEquals("test-signing-key", defaults.keyFor(null), "a certificate with no recorded id");
+        assertEquals("test-signing-key", defaults.keyFor("v1"));
+        assertNull(defaults.keyFor("v9"));
+        assertTrue(defaults.canStamp());
     }
 
     @Test

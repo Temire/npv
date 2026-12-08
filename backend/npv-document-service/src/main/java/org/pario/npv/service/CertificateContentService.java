@@ -57,9 +57,12 @@ public class CertificateContentService {
     private final PropertyAssets propertyAssets;
     private final Documents documents;
 
-    /** Key the stamp code is derived with. Without it, a code could be recomputed by anyone. */
-    @Value("${certificate.signing-key:}")
-    private String signingKey;
+    /**
+     * The keys a stamp code may be derived with, by id. Keyed rather than single so that
+     * replacing the key for new certificates does not invalidate the stamp on every
+     * certificate already issued and printed. See {@link CertificateStampKeys}.
+     */
+    private final CertificateStampKeys stampKeys;
 
     /** Where a certificate holder is told to go to have it checked. */
     @Value("${certificate.verification-url:http://localhost:5174/verify-certificate}")
@@ -201,8 +204,13 @@ public class CertificateContentService {
      * entirely rather than quietly downgraded to a plain digest that anyone could reproduce.
      */
     public String verificationCode(Certificate certificate) {
+        // The key this certificate was stamped with, not whichever key is current.
+        // That is what lets a stamp key be replaced for new issuance without
+        // invalidating certificates already in circulation.
+        String signingKey = stampKeys.keyFor(certificate.getStampKeyId());
         if (signingKey == null || signingKey.isBlank()) {
-            log.warn("No certificate signing key is configured; certificates are issued without a stamp code");
+            log.warn("No certificate signing key is available for certificate {}; it has no verifiable stamp code",
+                    certificate.getCertificateNo());
             return null;
         }
         String identity = String.join("|",

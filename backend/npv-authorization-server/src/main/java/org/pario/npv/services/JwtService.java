@@ -2,17 +2,16 @@ package org.pario.npv.services;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.JwsHeader;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
-import java.security.Key;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
@@ -33,8 +32,21 @@ public class JwtService {
     public static final String CLAIM_TOKEN_TYPE = "typ";
     public static final String TYPE_ACCESS = "access";
 
-    @Value("${security.jwt.secret-key}")
-    private String secretKey;
+    /**
+     * The keys a token may be signed with. New tokens are signed with the active
+     * one and name it in their {@code kid} header; see {@link JwtKeyring}.
+     */
+    private final JwtKeyring keyring;
+
+    /**
+     * One constructor, annotated on purpose. A second constructor added "for
+     * tests" leaves Spring with no single autowire candidate, which fails context
+     * start-up while every unit test still passes.
+     */
+    @Autowired
+    public JwtService(JwtKeyring keyring) {
+        this.keyring = keyring;
+    }
 
     @Value("${security.jwt.expiration-time}")
     private long jwtExpiration;
@@ -95,7 +107,11 @@ public class JwtService {
                 .setSubject(userDetails.getUsername())
                 .setIssuedAt(new Date(issuedAt))
                 .setExpiration(new Date(expiresAt))
-                .signWith(getSignInKey(), SignatureAlgorithm.HS256)
+                // Names the key that signed this token, so it can still be verified
+                // after the platform has moved on to a newer one. Every verifier
+                // reads this; see JwtKeyring.
+                .setHeaderParam(JwsHeader.KEY_ID, keyring.activeKeyId())
+                .signWith(keyring.activeKey(), SignatureAlgorithm.HS256)
                 .compact();
     }
 
@@ -115,7 +131,10 @@ public class JwtService {
     private Claims extractAllClaims(String token) {
         return Jwts
                 .parserBuilder()
-                .setSigningKey(getSignInKey())
+                // Resolved per token from its kid. This service parses its own
+                // tokens on the renewal path, so it must accept a token signed
+                // with a key that is no longer the active one.
+                .setSigningKeyResolver(keyring.resolver())
                 .build()
                 .parseClaimsJws(token)
                 .getBody();
@@ -137,10 +156,5 @@ public class JwtService {
         } catch (ExpiredJwtException expired) {
             return expired.getClaims();
         }
-    }
-
-    private Key getSignInKey() {
-        byte[] keyBytes = Decoders.BASE64.decode(secretKey);
-        return Keys.hmacShaKeyFor(keyBytes);
     }
 }

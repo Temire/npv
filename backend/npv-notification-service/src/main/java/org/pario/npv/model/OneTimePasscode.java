@@ -37,6 +37,15 @@ public class OneTimePasscode {
     @Column(nullable = false, length = 128)
     private String codeHash;
 
+    /**
+     * The id of the pepper that produced {@link #codeHash}. Null means the row
+     * was written before the pepper was versioned, which is read as the legacy
+     * id - see OtpProperties. Recorded so the pepper can be replaced for new
+     * passcodes without making the codes already emailed unverifiable.
+     */
+    @Column(name = "key_id", length = 64)
+    private String keyId;
+
     @Column(nullable = false)
     private Instant sentAt;
 

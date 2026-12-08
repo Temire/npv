@@ -1,0 +1,28 @@
+{
+    "marker":  "NPV-CONTEXT-20261128-A",
+    "distinctRun":  true,
+    "codexHome":  "C:\\Users\\iremi\\AppData\\Local\\Temp\\paperclip-ai-2bda25bb-fb61-4102-8670-876ff3416171-2a3e9c6f-9901-4173-b4ab-b94e90eaac15-HQOyPh\\provider",
+    "hashes":  [
+                   {
+                       "matches":  true,
+                       "file":  "ARCHITECTURE.md"
+                   },
+                   {
+                       "matches":  true,
+                       "file":  "DECISIONS.md"
+                   },
+                   {
+                       "matches":  true,
+                       "file":  "MEMORY.md"
+                   },
+                   {
+                       "matches":  true,
+                       "file":  "CODEBASE_MAP.md"
+                   }
+               ],
+    "runId":  "51218193-721a-4b22-839e-0a1c98b6dba6",
+    "sessionIdBefore":  "01a22177-6d34-7ea3-8132-b9377f245dd7",
+    "actualSessionId":  "01a22189-305f-7030-9f9f-886f380cad66",
+    "recoveryMode":  "fresh session after runtime identity mismatch; durable files recovered",
+    "serenaHarnessQuery":  "passed: App Function and default Constant"
+}

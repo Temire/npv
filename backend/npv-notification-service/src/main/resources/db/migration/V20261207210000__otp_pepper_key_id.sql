@@ -1,0 +1,13 @@
+-- Records which pepper version produced a stored passcode hash, so the pepper can
+-- be replaced for new passcodes without making codes already emailed unverifiable.
+-- See OtpProperties and OtpService.
+--
+-- Additive and nullable on purpose: existing rows keep NULL, which the application
+-- reads as "hashed before the pepper was versioned" and verifies under
+-- notification.otp.legacy-secret-id (v1). No existing row changes value.
+--
+-- Hibernate ddl-auto=update adds this column on a development database, and the
+-- test schema is created from the entity. Apply this explicitly to any other
+-- existing npv_notification_service database; there is no Flyway runner in this
+-- service.
+ALTER TABLE one_time_passcode ADD COLUMN key_id VARCHAR(64) NULL;

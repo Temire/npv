@@ -63,6 +63,7 @@ class PropertyApprovalSearchIndexTest {
     @Mock private NotificationService notificationService;
     @Mock private PropertyReviewEvents propertyReviewEvents;
     @Mock private SearchIndexClient searchIndexClient;
+    @org.mockito.Spy private CertificateStampKeys stampKeys = new CertificateStampKeys();
 
     @InjectMocks private PropertyService propertyService;
 

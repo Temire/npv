@@ -47,6 +47,7 @@ class PropertyOverlapServiceTest {
     @Mock private UserServiceClient userServiceClient;
     @Mock private NotificationService notificationService;
     @Mock private org.pario.npv.repo.PropertyReviewEvents propertyReviewEvents;
+    @org.mockito.Spy private CertificateStampKeys stampKeys = new CertificateStampKeys();
 
     @InjectMocks private PropertyService propertyService;
 

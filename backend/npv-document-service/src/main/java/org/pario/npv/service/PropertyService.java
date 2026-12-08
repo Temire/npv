@@ -55,6 +55,8 @@ public class PropertyService {
     private final PropertyReviewEvents propertyReviewEvents;
     /** Publishes approved properties to search; see {@link #publishToSearchIndex}. */
     private final SearchIndexClient searchIndexClient;
+    /** Which stamp key newly issued certificates are stamped with and record. */
+    private final CertificateStampKeys stampKeys;
 
     @Transactional
     public ResponseEntity<PropertySubmissionResponse> savePropertyAsset(PropertyRequest request, long ownerUserId) {
@@ -337,6 +339,10 @@ public class PropertyService {
             submissionCertificate.setRegisteredDate(LocalDateTime.now());
             submissionCertificate.setLocation(asset.getPropertyAddress());
             submissionCertificate.setCertificateNo(generateUniqueCertificateNo());
+            // Record which stamp key this certificate was issued under, so its code
+            // still verifies after that key has been replaced for new issuance.
+            // See CertificateStampKeys.
+            submissionCertificate.setStampKeyId(stampKeys.activeKeyId());
         }
         if (ApprovalStatus.RESUBMISSION_REQUESTED.equals(request.getStatus())) {
             asset.setDocumentsToResubmit(request.getPropertyDocuments());

@@ -12,6 +12,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 import org.pario.npv.api.responses.UploadResponse;
+import org.pario.npv.config.ReloadableSecrets;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
@@ -20,19 +21,27 @@ import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class FileStorageService {
+  /** The Spring property the signing secret arrives as, from any provider. */
+  static final String SIGNING_SECRET = "app.cdn.link-signing-secret";
+
   @Value("${app.cdn.url}")
   String fileFolderBaseUrl;
-
-  @Value("${app.cdn.link-signing-secret:}")
-  String linkSigningSecret;
 
   @Value("${app.cdn.link-ttl-seconds:300}")
   long linkTtlSeconds;
 
   private final Path fileStorageLocation;
 
+  /**
+   * The link-signing secret is read through this holder at the moment a link is
+   * signed, rather than captured into a field at injection time, so the secret
+   * can be rotated without restarting this service. See {@link ReloadableSecrets}.
+   */
+  final ReloadableSecrets secrets;
+
   @Autowired
-  public FileStorageService(Environment env) {
+  public FileStorageService(Environment env, ReloadableSecrets secrets) {
+    this.secrets = secrets;
     this.fileStorageLocation = Paths.get(env.getProperty("app.cdn.dir", System.getProperty("user.home") + "/.npv/cdn"))
         .toAbsolutePath().normalize();
     try {
@@ -73,7 +82,15 @@ public class FileStorageService {
     long expires = System.currentTimeMillis() / 1000 + Math.max(1, Math.min(linkTtlSeconds, 600));
     return fileFolderBaseUrl.replaceAll("/+$", "") + "/" + fileName + "?expires=" + expires + "&signature=" + signDownload(fileName, expires);
   }
+  /**
+   * Signs with the secret in force at this instant, never with a retired one.
+   * cdn-service keeps accepting the retired secret for its grace window, which
+   * is what lets links already handed to a browser keep working across a
+   * rotation; links minted from now on must use the new secret so that the old
+   * one can actually be retired when the window closes.
+   */
   private String signDownload(String fileName, long expires) {
+    String linkSigningSecret = secrets.current(SIGNING_SECRET);
     if (linkSigningSecret == null || linkSigningSecret.length() < 32) {
       throw new IllegalStateException("CDN_LINK_SIGNING_SECRET must contain at least 32 characters.");
     }

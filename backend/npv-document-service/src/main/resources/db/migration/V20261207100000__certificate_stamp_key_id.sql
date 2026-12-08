@@ -1,0 +1,12 @@
+-- Records which stamp key derived a certificate's verification code, so that key can
+-- be replaced for new issuance without invalidating certificates already issued.
+-- See CertificateStampKeys.
+--
+-- Additive and nullable on purpose: existing rows keep NULL, which the application
+-- reads as "issued before stamp keys were versioned" and verifies under
+-- certificate.legacy-signing-key-id (v1). No existing code changes value.
+--
+-- Hibernate ddl-auto=update adds this column on a development database. Apply this
+-- explicitly to any other existing document-service database; there is no Flyway
+-- runner in this service.
+ALTER TABLE certificate_of_submission ADD COLUMN stamp_key_id VARCHAR(64) NULL;

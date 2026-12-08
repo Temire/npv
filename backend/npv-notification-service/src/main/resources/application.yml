@@ -1,4 +1,12 @@
 spring:
+  config:
+    # Secrets arrive as ordinary Spring properties from a directory of files,
+    # one per property, written by whichever secrets provider is configured.
+    # This line is the entire integration: no client library and no provider
+    # name, so changing provider never touches this service.
+    # See infra/secrets/README.md. "optional:" keeps a developer or CI with no
+    # provider working on the values below; a materialized secret overrides them.
+    import: optional:configtree:${NPV_SECRETS_DIR:${user.home}/.npv/secrets/npv-notification-service}/
   application:
     name: npv-notification-service
 
@@ -17,7 +25,7 @@ spring:
     host: mail.pario.ng
     port: 587
     username: ${NPV_MAIL_USERNAME:info@pario.ng}
-    password: ${NPV_DB_PASSWORD}
+    password: ${NPV_MAIL_PASSWORD}
     properties:
       mail:
         smtp:
@@ -54,6 +62,14 @@ notification:
   otp:
     # Pepper for the stored HMAC of each passcode. Override per environment.
     secret: ${NPV_OTP_SECRET}
+    # ROTATION: this pepper is versioned, not replaced. See OtpProperties.
+    # Each passcode row records the pepper that hashed it, so to rotate:
+    # materialize notification.otp.secrets.v2, set active-secret-id=v2, and keep
+    # the old pepper for one time-to-live (above) so codes already emailed still
+    # verify. After that the old pepper can be dropped - unlike the JWT and
+    # certificate keys, nothing here outlives its expiry.
+    active-secret-id: ${NPV_OTP_ACTIVE_SECRET_ID:}
+    legacy-secret-id: v1
     length: 6
     time-to-live: 10m
     resend-interval: 60s

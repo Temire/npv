@@ -191,8 +191,13 @@ class SessionServiceTest {
     }
 
     private JwtService tokens(long accessTtl, String key) {
-        JwtService service = new JwtService();
-        ReflectionTestUtils.setField(service, "secretKey", key);
+        // The keyring replaces the single secret-key field. With no keyring entries
+        // configured, the one key is filed under the legacy id, which is also the
+        // active id - so these tests exercise the same single-key path as before,
+        // through the mechanism that production now uses.
+        JwtKeyring keyring = new JwtKeyring();
+        keyring.setSecretKey(key);
+        JwtService service = new JwtService(keyring);
         ReflectionTestUtils.setField(service, "jwtExpiration", accessTtl);
         ReflectionTestUtils.setField(service, "userAudience", "user-service");
         return service;

@@ -67,9 +67,13 @@ public class OtpService {
 
         var code = generateCode();
         var passcode = existing.orElseGet(OneTimePasscode::new);
+        var keyId = properties.resolveActiveId();
         passcode.setEmail(recipient);
         passcode.setPurpose(scope);
-        passcode.setCodeHash(hash(code));
+        // The pepper id is stored with the hash it produced, so a later rotation
+        // cannot make this code unverifiable.
+        passcode.setKeyId(keyId);
+        passcode.setCodeHash(hash(code, keyId));
         passcode.setSentAt(now);
         passcode.setExpiresAt(now.plus(properties.timeToLive()));
         passcode.setAttempts(0);
@@ -106,12 +110,18 @@ public class OtpService {
         passcode.setAttempts(passcode.getAttempts() + 1);
         passcodes.saveAndFlush(passcode);
 
-        if (!matches(code.trim(), passcode.getCodeHash())) {
+        // Verified under the pepper that hashed it, which may no longer be the
+        // active one. Any other choice would reject a code we really sent.
+        if (!matches(code.trim(), passcode.getCodeHash(), passcode.getKeyId())) {
             throw new OtpVerificationException();
         }
 
         passcode.setConsumed(true);
-        passcode.setCodeHash(hash(generateCode()));
+        // Overwritten with an unrelated hash so the consumed row keeps no usable
+        // trace of the code. Under the active pepper, since it is new material.
+        var activeKeyId = properties.resolveActiveId();
+        passcode.setKeyId(activeKeyId);
+        passcode.setCodeHash(hash(generateCode(), activeKeyId));
         passcodes.save(passcode);
         return NotificationResponse.of("Verification successful");
     }
@@ -127,15 +137,30 @@ public class OtpService {
         return String.format("%0" + properties.length() + "d", random.nextInt(bound));
     }
 
-    private boolean matches(String code, String storedHash) {
-        return MessageDigest.isEqual(hash(code).getBytes(StandardCharsets.UTF_8),
+    private boolean matches(String code, String storedHash, String keyId) {
+        return MessageDigest.isEqual(hash(code, keyId).getBytes(StandardCharsets.UTF_8),
                 storedHash.getBytes(StandardCharsets.UTF_8));
     }
 
-    private String hash(String code) {
+    /**
+     * Hashes a code under one pepper version.
+     *
+     * <p>A pepper id that this deployment no longer holds is a configuration
+     * fault, not a bad passcode: the operator has dropped a pepper that live
+     * rows still reference. It is reported with the id and never the value, and
+     * surfaces to the caller as an ordinary verification failure so that
+     * verification keeps its single, uninformative failure message.
+     */
+    private String hash(String code, String keyId) {
+        var pepper = properties.pepperFor(keyId);
+        if (pepper == null) {
+            log.error("No OTP pepper is configured under id '{}'; passcodes hashed with it cannot be "
+                    + "verified until that pepper is restored", keyId);
+            throw new OtpVerificationException();
+        }
         try {
             var mac = Mac.getInstance(HMAC_ALGORITHM);
-            mac.init(new SecretKeySpec(properties.secret().getBytes(StandardCharsets.UTF_8), HMAC_ALGORITHM));
+            mac.init(new SecretKeySpec(pepper.getBytes(StandardCharsets.UTF_8), HMAC_ALGORITHM));
             return Base64.getEncoder().encodeToString(mac.doFinal(code.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException | InvalidKeyException e) {
             throw new IllegalStateException("Unable to hash passcode", e);

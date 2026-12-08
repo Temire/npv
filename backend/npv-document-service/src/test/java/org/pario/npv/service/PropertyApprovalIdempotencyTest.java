@@ -37,6 +37,10 @@ class PropertyApprovalIdempotencyTest {
 
     @Mock private org.pario.npv.repo.PropertyReviewEvents propertyReviewEvents;
 
+    // Real rather than mocked: which stamp key a new certificate records is behaviour,
+    // and a mock would quietly record null. Defaults to the legacy id, v1.
+    @org.mockito.Spy private CertificateStampKeys stampKeys = new CertificateStampKeys();
+
     @Test
     void approvalForwardsReviewerTokenAndPersistsDecision() {
         PropertyAsset asset = new PropertyAsset();
@@ -52,7 +56,12 @@ class PropertyApprovalIdempotencyTest {
         assertTrue(response.getStatusCode().is2xxSuccessful());
         org.junit.jupiter.api.Assertions.assertEquals(ApprovalStatus.APPROVED, asset.getApprovalStatus());
         verify(userServiceClient).getUser(7L, "Bearer reviewer");
-        verify(certificates).saveAndFlush(org.mockito.ArgumentMatchers.any(Certificate.class));
+        var issued = org.mockito.ArgumentCaptor.forClass(Certificate.class);
+        verify(certificates).saveAndFlush(issued.capture());
+        // The stamp key id must be recorded at issue time. Without it, replacing the key
+        // for new certificates would invalidate the stamp on this one, and it may already
+        // have been printed and handed over by then.
+        org.junit.jupiter.api.Assertions.assertEquals("v1", issued.getValue().getStampKeyId());
         verify(propertyAssets).saveAndFlush(asset);
         verify(propertyReviewEvents).save(org.mockito.ArgumentMatchers.any());
         verify(notificationService).notifyUser(ApprovalStatus.APPROVED, "Test address", "owner@example.com", "");

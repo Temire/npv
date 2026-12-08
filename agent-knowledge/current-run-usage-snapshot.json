@@ -1,0 +1,30 @@
+{
+    "capturedUtc":  "2026-11-28T09:38:06.2785437Z",
+    "sessions":  [
+                     {
+                         "usage":  {
+                                       "input_tokens":  3848018,
+                                       "cached_input_tokens":  3758976,
+                                       "cache_write_input_tokens":  0,
+                                       "output_tokens":  14632,
+                                       "reasoning_output_tokens":  1076,
+                                       "total_tokens":  3862650
+                                   },
+                         "model":  "gpt-6-astra",
+                         "sessionId":  "01a22177-6d34-7ea3-8132-b9377f245dd7"
+                     },
+                     {
+                         "usage":  {
+                                       "input_tokens":  1813888,
+                                       "cached_input_tokens":  1731840,
+                                       "cache_write_input_tokens":  0,
+                                       "output_tokens":  4378,
+                                       "reasoning_output_tokens":  1625,
+                                       "total_tokens":  1818266
+                                   },
+                         "model":  "codex-auto-review",
+                         "sessionId":  "01a22177-9d87-7c01-8cf5-2c7dd51f8571"
+                     }
+                 ],
+    "note":  "Partial cumulative session counters, not comparable before/after tasks or final run billing"
+}
