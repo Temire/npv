@@ -1,20 +1,3 @@
-import { Link, Outlet } from "react-router-dom";
+﻿import { Link, Outlet } from "react-router-dom";
 import logo from "../../assets/logo-colored.png";
-import { DASHBOARD_URL, HOME_PAGE_URL } from "../../utils/routes.url";
-import { useAuth } from "../../context";
-export const AuthLayout = () => {
-  const { isLoggedIn } = useAuth();
-  return (
-    <main className="container mx-auto p-6 lg:p-10 ">
-      <Link
-        to={isLoggedIn ? DASHBOARD_URL : HOME_PAGE_URL}
-        className="flex items-center mb-10 lg:mb-[150px]">
-        <img src={logo} alt="Logo" className="w-[35px]" />
-        <h2 className="text-base font-bold leading-normal pl-3 no-underline text-npv_black">
-        My Property Vault
-        </h2>
-      </Link>
-      <Outlet />
-    </main>
-  );
-};
+export const AuthLayout = () => <main className="npv-template auth-body"><header className="public-head"><Link className="brand" to="/"><img src={logo} alt="" /><span>My Property Vault</span></Link><Link className="quiet-link" to="/login">Sign in</Link></header><div className="auth-wrap"><section className="auth-aside"><span className="eyebrow">My Property Vault</span><h1>Keep your property records secure, organised and accessible.</h1><p>One place to manage your property documents and explore verified property records.</p><div className="auth-illustration" aria-hidden="true"><span className="building">⌂</span><div className="auth-stat"><strong>Property records</strong><small>Securely organised in your vault</small></div></div></section><section className="auth-card"><Outlet /></section></div></main>;

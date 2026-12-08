@@ -16,10 +16,9 @@ export const CompleteRegistration = () => {
 
   React.useEffect(() => {
     if (isLoggedIn && user?.registrationStatus == "COMPLETED") {
-      console.log("His");
       navigate(DASHBOARD_URL);
     }
-  }, [isLoggedIn]);
+  }, [isLoggedIn, navigate, user?.registrationStatus]);
 
   const handleNext = () => {
     setActiveStep((prevActiveStep) => prevActiveStep + 1);
@@ -37,7 +36,7 @@ export const CompleteRegistration = () => {
         </Stepper>
       </div>
 
-      <section className="mt-10">
+      <section className="auth-form-page">
         {activeStep === 0 && (
           <>
             <PersonalDetails handleNext={handleNext} />

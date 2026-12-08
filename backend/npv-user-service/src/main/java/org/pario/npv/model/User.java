@@ -27,6 +27,7 @@ public class User {
     String gender;
     String phone;
     String email;
+    @com.fasterxml.jackson.annotation.JsonIgnore
     String password;
     String profilePicture; // Store file path or byte array
     IdType idType;

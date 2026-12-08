@@ -53,11 +53,19 @@ public class SubscriptionSeeder implements CommandLineRunner {
             log.info("Created subscription type: {}", name);
 
             if("ONE_TIME_PAYMENT".equals(name)) {
-                createSubscriptionIfNotExists("ONE TIME SEARCH", "View more detailed property information", 200000, SubscriptionCycle.ONE_TIME, saved);
+                // Board definition: one search returning up to ten results, plus one
+                // downloadable report of those results.
+                createSubscriptionIfNotExists("ONE TIME SEARCH",
+                        "One search returning up to 10 results, plus one downloadable report of those results",
+                        200000, SubscriptionCycle.ONE_TIME, saved, 1, 1, 10);
             }
 
             if("RECURRING".equals(name)) {
-                createSubscriptionIfNotExists("BASIC PLAN", "Basic subscription plan with limited features", 1900000, SubscriptionCycle.MONTHLY, saved);
+                // Recurring plan allowances are still a Board decision, so this plan seeds
+                // unmetered: a zero allowance means the activity is not counted, not that
+                // none of it is granted.
+                createSubscriptionIfNotExists("BASIC PLAN", "Basic subscription plan with limited features",
+                        1900000, SubscriptionCycle.MONTHLY, saved, 0, 0, 0);
             }
 
         } else {
@@ -65,7 +73,9 @@ public class SubscriptionSeeder implements CommandLineRunner {
         }
     }
 
-    private void createSubscriptionIfNotExists(String name, String description, long amount, SubscriptionCycle subscriptionCycle, SubscriptionType subscriptionType) {
+    private void createSubscriptionIfNotExists(String name, String description, long amount,
+                                               SubscriptionCycle subscriptionCycle, SubscriptionType subscriptionType,
+                                               long searchAllowance, long reportAllowance, long searchResultCap) {
         if (!subscriptions.existsByName(name)) {
             Subscription subscription = new Subscription();
             subscription.setName(name);
@@ -73,7 +83,8 @@ public class SubscriptionSeeder implements CommandLineRunner {
             subscription.setSubscriptionType(subscriptionType);
             var savedSubscription = subscriptions.save(subscription);
 
-            createSubscriptionCycleMappingIfNotExists(savedSubscription.getId(), amount, subscriptionCycle);
+            createSubscriptionCycleMappingIfNotExists(savedSubscription.getId(), amount, subscriptionCycle,
+                    searchAllowance, reportAllowance, searchResultCap);
 
             log.info("Created subscription : {}", name);
         } else {
@@ -81,12 +92,17 @@ public class SubscriptionSeeder implements CommandLineRunner {
         }
     }
 
-    private void createSubscriptionCycleMappingIfNotExists(long subscriptionId, long amount, SubscriptionCycle subscriptionCycle) {
+    private void createSubscriptionCycleMappingIfNotExists(long subscriptionId, long amount,
+                                                           SubscriptionCycle subscriptionCycle, long searchAllowance,
+                                                           long reportAllowance, long searchResultCap) {
         if (!subscriptionCycleMappings.existsBySubscriptionIdAndSubscriptionCycle(subscriptionId, subscriptionCycle)) {
             SubscriptionCycleMapping subscriptionType = new SubscriptionCycleMapping();
             subscriptionType.setSubscriptionId(subscriptionId);
             subscriptionType.setSubscriptionCycle(subscriptionCycle);
             subscriptionType.setAmount(amount);
+            subscriptionType.setSearchAllowance(searchAllowance);
+            subscriptionType.setReportAllowance(reportAllowance);
+            subscriptionType.setSearchResultCap(searchResultCap);
             subscriptionCycleMappings.save(subscriptionType);
             log.info("Created Subscription Cycle Mappings: {} {}", subscriptionId, subscriptionCycle);
         } else {

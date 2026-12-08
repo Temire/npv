@@ -1,0 +1,43 @@
+# OpenBao for NPV secrets management (development / local).
+#
+# Deliberate choices, see infra/openbao/README.md:
+#  - Port is bound to 127.0.0.1 only. Nothing outside this host can reach it.
+#  - Storage is integrated raft on a named volume, so secrets survive a restart.
+#    This is NOT -dev mode: -dev keeps everything in memory and would lose every
+#    seeded secret whenever the container stopped.
+#  - TLS is disabled for local use only. Production uses config/openbao.prod.hcl.
+#  - The image is pinned. An unpinned secrets manager is a silent supply-chain
+#    change on every pull.
+services:
+  openbao:
+    image: openbao/openbao:2.7.3
+    container_name: npv-openbao
+    # Just "server": the image entrypoint already points at /openbao/config.
+    # Naming the file as well makes OpenBao load it twice and warn about
+    # duplicate configuration.
+    command: ["server"]
+    cap_add:
+      # Lets OpenBao lock memory so secrets are not swapped to disk.
+      - IPC_LOCK
+    ports:
+      - "127.0.0.1:8200:8200"
+    volumes:
+      - ./config:/openbao/config:ro
+      # /openbao/file is one of the three paths the image entrypoint chowns to
+      # its non-root user; a volume mounted elsewhere stays root-owned and raft
+      # cannot create its bolt file. See config/openbao.hcl.
+      - openbao-data:/openbao/file
+      - openbao-logs:/openbao/logs
+    healthcheck:
+      # 501 = not initialised, 503 = sealed. Both mean "responding", which is
+      # what the bootstrap scripts wait for; they handle init and unseal.
+      test: ["CMD", "bao", "status", "-address=http://127.0.0.1:8200"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    restart: unless-stopped
+
+volumes:
+  openbao-data:
+  openbao-logs:

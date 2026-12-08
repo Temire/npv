@@ -13,7 +13,7 @@ import org.springframework.web.service.annotation.GetExchange;
 public interface UserServiceClient {
 
     @GetExchange(value = "/id/{id}")
-    User getUser(@PathVariable Long id);
+    User getUser(@PathVariable Long id, @RequestHeader("Authorization") String authorization);
 
     @GetExchange(value = "/email/{email}")
     User getUserByEmail(@PathVariable String email, @RequestHeader("Authorization") String authorization);

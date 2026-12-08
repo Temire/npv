@@ -10,6 +10,6 @@ import org.pario.npv.model.AuthJwt;
 @Value
 @Builder
 public class LoginResponse {
-    AuthUser user;
+    SessionUser user;
     AuthJwt jwt;
 }

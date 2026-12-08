@@ -5,6 +5,8 @@ import lombok.Value;
 
 import org.pario.npv.model.enums.ChangeEvent;
 
+import java.util.UUID;
+
 /*
  * Created by Temire - 03/07/2024 (20:49)
  */
@@ -18,4 +20,10 @@ public class ChangePasswordRequest {
     String newPassword;
 
     ChangeEvent event;
+
+    /** Returned by SEND_OTP and required by the two steps that follow it. */
+    UUID challengeId;
+
+    /** Proof that the emailed code was verified. CHANGE_PASSWORD is refused without it. */
+    String resetToken;
 }

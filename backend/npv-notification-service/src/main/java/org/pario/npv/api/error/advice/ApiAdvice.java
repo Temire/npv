@@ -6,6 +6,7 @@ import org.pario.npv.api.error.response.Error;
 import org.pario.npv.api.error.response.Response;
 import org.pario.npv.exception.ApplicationException;
 import org.pario.npv.exception.InvalidNotificationRequestException;
+import org.pario.npv.exception.OtpVerificationException;
 import org.pario.npv.exception.UnauthorizedUserException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -106,6 +107,17 @@ public class ApiAdvice {
         errorList.add(new Error("Reason", e.getLocalizedMessage()));
         Response response = new Response(String.valueOf(HttpStatus.UNAUTHORIZED.value()), e.getMessage(), errorList);
         HttpStatus status = HttpStatus.UNAUTHORIZED;
+        return ResponseEntity.status(status).body(response);
+    }
+
+    @ExceptionHandler(OtpVerificationException.class)
+    @ResponseStatus(code = HttpStatus.BAD_REQUEST)
+    public ResponseEntity<Response> handleOtpVerification(OtpVerificationException ex) {
+        log.warn("Passcode verification rejected");
+        HttpStatus status = HttpStatus.BAD_REQUEST;
+        List<Error> errorList = new ArrayList<>();
+        errorList.add(new Error("Reason", ex.getMessage()));
+        Response response = new Response(String.valueOf(status.value()), ex.getMessage(), errorList);
         return ResponseEntity.status(status).body(response);
     }
 

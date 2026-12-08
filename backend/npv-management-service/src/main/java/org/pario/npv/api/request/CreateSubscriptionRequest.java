@@ -26,4 +26,6 @@ public class CreateSubscriptionRequest {
     @NotBlank
     String subscriptionTypeName;
 
+    Long cycleId;
+
 }

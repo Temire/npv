@@ -28,4 +28,39 @@ public class SearchPayment {
     private String checkoutUrl;
     private String accessCode;
     private Instant verifiedAt;
+
+    /**
+     * Board definition of a one-time purchase: one search returning up to this many
+     * results, plus one downloadable report of those results.
+     */
+    @Column(nullable = false)
+    private long resultCap;
+
+    /** The single search this purchase grants, once consumed. */
+    private boolean searchUsed;
+    private Instant searchUsedAt;
+
+    /** The single report download this purchase grants, once consumed. */
+    private boolean reportDownloaded;
+    private Instant reportDownloadedAt;
+
+    @Transient
+    public boolean paid() {
+        return status == PaymentStatus.SUCCESSFUL;
+    }
+
+    @Transient
+    public boolean searchAvailable() {
+        return paid() && !searchUsed;
+    }
+
+    /**
+     * The report is a report <em>of those results</em>, so it only becomes available
+     * once the search it describes has been run.
+     */
+    @Transient
+    public boolean reportAvailable() {
+        return paid() && searchUsed && !reportDownloaded;
+    }
 }
+

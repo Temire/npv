@@ -1,0 +1,6 @@
+{
+    "command":  "git status",
+    "rawUtf8Bytes":  3896,
+    "compressedUtf8Bytes":  405,
+    "scope":  "same worktree, sequential commands; output only"
+}

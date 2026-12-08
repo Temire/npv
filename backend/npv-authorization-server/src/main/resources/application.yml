@@ -2,6 +2,14 @@ server:
   port: 8590
 
 spring:
+  config:
+    # Secrets arrive as ordinary Spring properties from a directory of files,
+    # one per property, written by whichever secrets provider is configured.
+    # This line is the entire integration: no client library and no provider
+    # name, so changing provider never touches this service.
+    # See infra/secrets/README.md. "optional:" keeps a developer or CI with no
+    # provider working on the values below; a materialized secret overrides them.
+    import: optional:configtree:${NPV_SECRETS_DIR:${user.home}/.npv/secrets/npv-authorization-server}/
   datasource:
     url: jdbc:mysql://localhost:3306/npv_authorization_server?serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false
     username: npv
@@ -14,7 +22,27 @@ spring:
 security:
   jwt:
     secret-key: 3cfa76ef14937c1c0ea519f8fc057a80fcd04a7420f8e8bcd0a7567c272e007b
-    expiration-time: 86400000  # 24h in milliseconds
+    # Access-token lifetime, not session lifetime. Kept short so a leaked token is
+    # useful only briefly; a client in use renews before it runs out.
+    expiration-time: 900000  # 15m in milliseconds
+    # ROTATION: this key is versioned, not replaced. See JwtKeyring.
+    # This service is the only signer, so active-key-id is what actually rotates
+    # the platform. Order matters: materialize security.jwt.secret-keys.v2 on EVERY
+    # service first, confirm each holds it, and only then set active-key-id=v2 here.
+    # Reversed, every verifier rejects every new token.
+    # Keep the retired key in the keyring until the longest session could have
+    # ended - renewal re-verifies an expired access token's signature.
+    active-key-id: ${NPV_JWT_ACTIVE_KEY_ID:}
+    legacy-key-id: v1
+  session:
+    # Inactivity ends an ordinary session. Longer than the access lifetime, so a
+    # renewal after a pause still proves the session is being used.
+    idle-timeout: 1800000  # 30m in milliseconds
+    # An ordinary session ends here however active it is.
+    absolute-timeout: 43200000  # 12h in milliseconds
+    # The only way to stay signed in longer: the user asked this device to stay
+    # signed in. No inactivity limit applies, and this cap is not renewable.
+    remembered-timeout: 2592000000  # 30d in milliseconds
   user-resourceids: "file-service,user-service,document-service,auth-service,search-service,management-service,notification-service"
   client-resourceids: "file-service,user-service,document-service,auth-service,search-service,management-service,notification-service"
 

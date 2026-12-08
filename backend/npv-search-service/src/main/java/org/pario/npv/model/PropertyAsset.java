@@ -60,4 +60,13 @@ public class PropertyAsset {
 
     String rejectionReason;
     boolean publicSearchConsent;
+
+    /**
+     * The certificate of submission number issued when this property was approved.
+     *
+     * <p>Indexed so a search can be filtered to one certificate: that is the handle an owner
+     * hands out ("here is my certificate number, go and check it"), and it identifies exactly
+     * one approved submission.
+     */
+    String certificateNo;
 }

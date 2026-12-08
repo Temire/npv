@@ -23,6 +23,7 @@ public class AdminUser {
     String lastName;
     String phone;
     String email;
+    @com.fasterxml.jackson.annotation.JsonIgnore
     String password;
     Role role;
     boolean active;

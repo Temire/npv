@@ -16,11 +16,6 @@ public class RegistrationStepResponse {
     RegistrationStatus step;
     RegistrationStatus nextStep;
     long userId;
-    // You can add any additional relevant information here
     String email;
-    String fullName;
-    String createdDate;
-    String updatedDate;
-    String role;
     String message;
 }

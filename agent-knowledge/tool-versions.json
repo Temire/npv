@@ -1,0 +1,6 @@
+{
+  "rtk": {"version":"0.15.0","commit":"72b90200bd4f55de8f191a976e70f6f0cea25c91","license":"MIT","windowsZipSha256":"09a43f18cf597e5a574fa5cc9a5848977307fcf77ab75a9540a587b0b256c9d0"},
+  "serena": {"version":"2.1.1.dev0","commit":"46f5dca7a0847be965bee988b4efa3ca14cedb3b","license":"GPL-3.0-or-later","python":"3.12","verifiedLanguages":["typescript"]},
+  "codex-token-optimizer": {"commit":"dd2129d00fe4580041cd699ab87ac976ec277a4d","license":"MIT","path":".agents/skills/codex-token-optimizer"},
+  "codex-mem": {"reviewedCommit":"7b5bfe47f15508b85ee74bacd9a3866e20b3a0db","version":"0.1.0","license":"MIT","installed":false,"reason":"Avoid overlapping transcript memory and unredacted ingestion"}
+}

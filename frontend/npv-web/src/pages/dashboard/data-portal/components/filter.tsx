@@ -54,9 +54,6 @@ export const FilterModal: React.FC<FilterModalProps> = ({
   };
 
   const handleApplyFilters = () => {
-    console.log("Filters applied:", {
-      propertyTitle
-    });
     closeModal();
     handleApplyFilter();
   };

@@ -52,7 +52,7 @@ const MyAssets = () => {
   // };
   return (
     <div>
-      <PageTitle title="My assets" subtitle="Manage your assets">
+      <PageTitle title={isSuccess ? `My Assets (${property_data?.totalElements ?? 0})` : "My Assets"} subtitle="Manage your submitted property records.">
         <Button
           className="!bg-npv_purple !text-white !font-semibold !text-[18px] !normal-case !rounded-lg !flex !items-center !gap-2 !px-7 !py-3"
           onClick={() => navigate(CREATE_ASSET_URL)}
@@ -60,10 +60,10 @@ const MyAssets = () => {
           <div>
             <FaPlus />
           </div>
-          <p className="hidden md:block">Add Asset</p>
+          <span>Add a property</span>
         </Button>
       </PageTitle>
-      <div className="my-10">
+      <div className="asset-list">
         {user && user?.registrationStatus !== "COMPLETED" ? (
           <RegistrationIncompleteState />
         ) : (
@@ -107,7 +107,7 @@ const MyAssets = () => {
               />
             ) : (
               <div className="">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 3xl:grid-cols-4 gap-4 lg:gap-8">
+                <div className="property-grid">
                   {property_data?.content.map(
                     (content: IPropertyData, idx: number) => (
                       <div className="w-full" key={idx}>
@@ -116,7 +116,7 @@ const MyAssets = () => {
                     )
                   )}
                 </div>
-                <div className="mt-20 w-full">
+                <div className="pagination">
                   <Pagination
                     count={property_data?.totalPages}
                     page={pageNumber + 1}

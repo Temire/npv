@@ -1,3 +1,6 @@
+import { StoredPdf } from "../../../../components/stored-pdf";
+import { StoredImage } from "../../../../components/stored-image";
+import { PageTitle } from "../../../../components";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import * as React from "react";
 import { Button, Chip, IconButton } from "@mui/material";
@@ -9,13 +12,15 @@ import toast from "react-hot-toast";
 import { FaCheckCircle, FaPlus, FaTrash } from "react-icons/fa";
 import { TbCloudUp } from "react-icons/tb";
 import { NpvButton, NpvDialog, NpvInput } from "../../../../components";
-import { resubmitDocuments, uploadFile } from "../../../../services";
+import { resubmitDocuments, uploadFile, verifyProperty } from "../../../../services";
+import { OverlapAlertModal } from "../../data-portal/components/overlap-alert-modal";
+import { OverlapMapModal } from "../../data-portal/components/overlap-map-modal";
 import {
   getDocumentTypeName,
   formatImageUrl,
   VIEW_ASSET_URL
 } from "../../../../utils";
-import { Worker, Viewer, SpecialZoomLevel } from "@react-pdf-viewer/core";
+import { Worker, SpecialZoomLevel } from "@react-pdf-viewer/core";
 import "@react-pdf-viewer/core/lib/styles/index.css";
 import survey_sample from "../../../../assets/images/samples/survey.png";
 import dod_sample from "../../../../assets/images/samples/dod.png";
@@ -179,6 +184,50 @@ const ResubmitDocuments = () => {
 
   console.log(isButtonDisabled);
 
+  // A resubmitted survey plan is checked against the register in the same way as a first
+  // submission, so a corrected boundary that now collides is reported before the review.
+  const [showOverlapAlert, setShowOverlapAlert] = React.useState(false);
+  const [showOverlapMap, setShowOverlapMap] = React.useState(false);
+  const [overlapData, setOverlapData] = React.useState<{
+    message: string;
+    searchCoordinates: { latitude: number; longitude: number }[];
+    overlapCoordinates: { latitude: number; longitude: number }[][];
+  }>({ message: "", searchCoordinates: [], overlapCoordinates: [] });
+
+  const onCheckOverlap = useMutation({
+    mutationKey: ["verifyResubmittedSurveyPlan"],
+    mutationFn: verifyProperty,
+    onSuccess(data) {
+      if ((data?.overlapCoordinates?.length ?? 0) > 0) {
+        setOverlapData({
+          message: data.message,
+          searchCoordinates: data.searchCoordinates || [],
+          overlapCoordinates: data.overlapCoordinates || []
+        });
+        setShowOverlapAlert(true);
+      }
+    },
+    onError() {
+      setShowOverlapAlert(false);
+    }
+  });
+
+  const checkSurveyOverlap = (document: any) => {
+    if (
+      document?.documentType !== "SURVEY_PLAN" ||
+      !document?.easting ||
+      !document?.northing ||
+      (document?.sideData?.length ?? 0) < 3
+    )
+      return;
+    onCheckOverlap.mutate({
+      easting: Number(document.easting),
+      northing: Number(document.northing),
+      zone: Number(document.zone),
+      sideData: document.sideData
+    });
+  };
+
   const onReSubmitDocuments = useMutation({
     mutationKey: ["resubmitDocuments"],
     mutationFn: resubmitDocuments,
@@ -296,7 +345,9 @@ const ResubmitDocuments = () => {
   };
 
   return (
-    <div>
+    <div className="resubmission-page">
+      <PageTitle title="Resubmit documents" subtitle="Upload corrected documents requested during property review." />
+      <div className="notice warning">Some documents need your attention. Review the requested items and upload the corrected files.</div>
       <Button
         onClick={goBack}
         variant="text"
@@ -306,10 +357,10 @@ const ResubmitDocuments = () => {
       </Button>
       <div>
         <h2 className="mb-3 text-black text-[25px] font-semibold">
-          Re-upload your property documents
+          Documents to resubmit
         </h2>
-        <div className="my-10">
-          <section className="w-full grid grid-cols-1 md:grid-cols-3 3xl:grid-cols-4 gap-5 lg:gap-10 mb-10">
+        <div className="panel">
+          <section className="document-upload-list">
             {filteredDocumentTypes.map((document) => (
               <div>
                 {!document.documentUrl ? (
@@ -329,17 +380,17 @@ const ResubmitDocuments = () => {
                   </div>
                 ) : (
                   <div className="w-full h-[300px] border bg-npv_purple/5 border-npv_purple rounded-lg flex flex-col items-center justify-center gap-5 mb-3 hover:shadow-[0px_1px_2px_0px_rgba(60,64,67,0.3),0px_2px_6px_2px_rgba(60,64,67,0.15)] cursor-pointer duration-300">
-                    {document.documentUrl?.endsWith(".pdf") ? (
+                    {document.documentUrl?.split(/[?#]/)[0].toLowerCase().endsWith(".pdf") ? (
                       <Worker
                         workerUrl={`https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.worker.min.js`}>
-                        <Viewer
+                        <StoredPdf
                           fileUrl={formatImageUrl(document.documentUrl)}
                           defaultScale={SpecialZoomLevel.PageFit}
                           plugins={[]}
                         />
                       </Worker>
                     ) : (
-                      <img
+                      <StoredImage
                         src={formatImageUrl(document.documentUrl)}
                         className="h-full w-full rounded-[12px] shadow-[1px_0px_4px_0px_#2D2D2D4] object-cover"
                       />
@@ -411,7 +462,6 @@ const ResubmitDocuments = () => {
           }
           enableReinitialize
           onSubmit={async (values: any) => {
-            console.log(values);
             setSelectedDocument({
               ...selectedDocument,
               ...values
@@ -419,6 +469,7 @@ const ResubmitDocuments = () => {
             setTimeout(() => {
               handleUploadFile();
             }, 1000);
+            checkSurveyOverlap({ ...selectedDocument, ...values });
           }}>
           {({ handleSubmit, handleChange, handleBlur, values }) => {
             return (
@@ -686,6 +737,23 @@ const ResubmitDocuments = () => {
           </NpvButton>
         </div>
       </NpvDialog>
+
+      <OverlapAlertModal
+        isOpen={showOverlapAlert}
+        onClose={() => setShowOverlapAlert(false)}
+        onViewMap={() => {
+          setShowOverlapAlert(false);
+          setShowOverlapMap(true);
+        }}
+        message={overlapData.message}
+      />
+
+      <OverlapMapModal
+        isOpen={showOverlapMap}
+        onClose={() => setShowOverlapMap(false)}
+        searchCoordinates={overlapData.searchCoordinates}
+        overlapCoordinates={overlapData.overlapCoordinates}
+      />
     </div>
   );
 };

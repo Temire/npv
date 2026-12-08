@@ -4,15 +4,15 @@ export default {
   theme: {
     extend: {
       colors: {
-        npv_purple: "#800080",
-        npv_black: "#2B2B2B",
-        npv_grey: "#808080"
+        npv_purple: "#720b73",
+        npv_black: "#20202b",
+        npv_grey: "#777584"
       },
       fontFamily: {
-        poppins: ["Poppins", "sans-serif"],
-        montserrat: ["Montserrat", "sans-serif"],
-        inter: ["Inter", "sans-serif"],
-        lato: ["Lato", "sans-serif"],
+        poppins: ["DM Sans", "sans-serif"],
+        montserrat: ["DM Sans", "sans-serif"],
+        inter: ["DM Sans", "sans-serif"],
+        lato: ["DM Sans", "sans-serif"],
         cinzel: ["Cinzel", "serif"]
       }
     }

@@ -49,6 +49,18 @@ public class PaymentLog {
 
     private  String paymentRef;
 
+    /**
+     * Set when this payment is an upgrade: the subscription term it replaces. Finalising
+     * the payment closes that term and opens the new one in its place.
+     */
+    private Long upgradeFromUserSubscriptionId;
+
+    /**
+     * Monetary value of the unused allowance on the replaced plan, already deducted from
+     * {@link #amount}. Kept so the new term can record the credit it opened with.
+     */
+    private long upgradeCredit;
+
     @CreatedDate
     private Instant createdAt;
     @LastModifiedDate

@@ -23,4 +23,19 @@ public class SubscriptionCycleMapping {
     @Enumerated(EnumType.STRING)
     private SubscriptionCycle subscriptionCycle;
     private long amount;
+
+    /**
+     * Searches this plan/cycle grants per term. Zero means the plan carries no search
+     * allowance of its own.
+     */
+    private long searchAllowance;
+
+    /** Downloadable search reports this plan/cycle grants per term. */
+    private long reportAllowance;
+
+    /**
+     * Maximum results a single search returns under this plan. The Board set the
+     * one-time purchase at ten; recurring plans may widen it.
+     */
+    private long searchResultCap;
 }

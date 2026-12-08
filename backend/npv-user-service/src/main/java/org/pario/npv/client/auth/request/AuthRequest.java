@@ -14,4 +14,6 @@ public class AuthRequest {
     String email;
     @NotBlank
     String password;
+    /** Carries the user's choice to stay signed in through to the session policy. */
+    boolean rememberMe;
 }

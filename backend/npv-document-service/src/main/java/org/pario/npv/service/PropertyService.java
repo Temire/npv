@@ -1,6 +1,7 @@
 package org.pario.npv.service;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.pario.npv.api.mapper.RequestMapper;
 import org.pario.npv.api.request.ApprovalRequest;
 import org.pario.npv.api.request.DocumentRequest;
@@ -8,7 +9,10 @@ import org.pario.npv.api.request.PropertyRequest;
 import org.pario.npv.api.request.VerificationRequest;
 import org.pario.npv.api.response.DocumentResponse;
 import org.pario.npv.api.response.PropertyAssetResponse;
+import org.pario.npv.api.response.PropertyListResponse;
+import org.pario.npv.api.response.PropertySubmissionResponse;
 import org.pario.npv.api.response.PropertyMinimalResponse;
+import org.pario.npv.api.response.PropertyOverlapResponse;
 import org.pario.npv.api.response.PropertyVerificationResponse;
 import org.pario.npv.client.user.User;
 import org.pario.npv.client.user.UserServiceClient;
@@ -23,8 +27,11 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.pario.npv.client.search.SearchIndexClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.text.SimpleDateFormat;
 import java.time.LocalDateTime;
@@ -33,6 +40,7 @@ import java.util.*;
 /*
  * Created by Temire - 14/05/2024 (23:50)
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class PropertyService {
@@ -45,9 +53,13 @@ public class PropertyService {
     private final UserServiceClient userServiceClient;
     private final NotificationService notificationService;
     private final PropertyReviewEvents propertyReviewEvents;
+    /** Publishes approved properties to search; see {@link #publishToSearchIndex}. */
+    private final SearchIndexClient searchIndexClient;
+    /** Which stamp key newly issued certificates are stamped with and record. */
+    private final CertificateStampKeys stampKeys;
 
     @Transactional
-    public ResponseEntity<PropertyAssetResponse> savePropertyAsset(PropertyRequest request, long ownerUserId) {
+    public ResponseEntity<PropertySubmissionResponse> savePropertyAsset(PropertyRequest request, long ownerUserId) {
         PropertySubmissionRequirements.validateProperty(request);
         PropertySubmissionRequirements.validateDocuments(request.getDocuments());
         PropertySubmissionRequirements.validateAgentAffidavit(request.getUploadedBy(), request.getDocuments());
@@ -68,10 +80,7 @@ public class PropertyService {
                 coordinatesRepo.saveAllAndFlush(coordinates);
             }
         }
-        return ResponseEntity.ok(PropertyAssetResponse.builder()
-                .propertyAsset(savedAsset)
-                .documents(convertDocToResponse(docs))
-                .build());
+        return ResponseEntity.ok(PropertySubmissionResponse.of(savedAsset));
     }
 
     public ResponseEntity<Page<PropertyAssetResponse>> getPropertyAssets(int pageNumber, int pageSize ) {
@@ -89,35 +98,25 @@ public class PropertyService {
         return ResponseEntity.ok(new PageImpl<>(assetResponseList, PageRequest.of(pageNumber, pageSize), totalElements));
     }
 
-    public ResponseEntity<Page<PropertyAssetResponse>> getAllPropertyAssets(int pageNumber, int pageSize) {
-        Page<PropertyAsset> assets = propertyAssets.findAll(PageRequest.of(pageNumber, pageSize));
-        List<PropertyAssetResponse> assetResponseList = new ArrayList<>();
-        int totalElements = propertyAssets.countFirstBy();
-        List<Document> docs;
-        for(PropertyAsset asset : assets) {
-            docs = documents.findByPropertyAssetId(asset.getId());
-            var assetResponse = PropertyAssetResponse.builder()
-                    .propertyAsset(asset)
-                    .documents(convertDocToResponse(docs)).build();
-            assetResponseList.add(assetResponse);
-        }
-        return ResponseEntity.ok(new PageImpl<>(assetResponseList, PageRequest.of(pageNumber, pageSize), totalElements));
+    public ResponseEntity<Page<PropertyListResponse>> getAllPropertyAssets(int pageNumber, int pageSize) {
+        return getAllPropertyAssets(pageNumber, pageSize, null, null);
     }
 
-    public ResponseEntity<Page<PropertyAssetResponse>> getReviewQueue(ApprovalStatus status, int pageNumber, int pageSize) {
-        PageRequest pageable = PageRequest.of(pageNumber, pageSize);
-        Page<PropertyAsset> assets = propertyAssets.findByApprovalStatus(status, pageable);
-        List<PropertyAssetResponse> responses = new ArrayList<>();
-        for (PropertyAsset asset : assets) {
-            responses.add(PropertyAssetResponse.builder()
-                    .propertyAsset(asset)
-                    .documents(convertDocToResponse(documents.findByPropertyAssetId(asset.getId())))
-                    .build());
-        }
-        return ResponseEntity.ok(new PageImpl<>(responses, pageable, assets.getTotalElements()));
+    public ResponseEntity<Page<PropertyListResponse>> getAllPropertyAssets(int pageNumber, int pageSize, String query, ApprovalStatus status) {
+        var filters = org.pario.npv.repo.ListFilters.<PropertyAsset>text(query, "title", "uploaderName")
+                .and(org.pario.npv.repo.ListFilters.equal("approvalStatus", status));
+        var assets = propertyAssets.findAll(filters, PageRequest.of(pageNumber, pageSize, org.springframework.data.domain.Sort.by("id").descending()));
+        return ResponseEntity.ok(assets.map(asset -> PropertyListResponse.of(asset,
+                documents.findByPropertyAssetId(asset.getId()))));
+    }
+
+    public ResponseEntity<Page<PropertyListResponse>> getReviewQueue(ApprovalStatus status, int pageNumber, int pageSize) {
+        var assets = propertyAssets.findByApprovalStatus(status, PageRequest.of(pageNumber, pageSize));
+        return ResponseEntity.ok(assets.map(asset -> PropertyListResponse.of(asset,
+                documents.findByPropertyAssetId(asset.getId()))));
     }
     @Transactional
-    public ResponseEntity<PropertyAssetResponse> resubmitPropertyAsset(List<DocumentRequest> propertyDocuments, long propertyId) {
+    public ResponseEntity<PropertySubmissionResponse> resubmitPropertyAsset(List<DocumentRequest> propertyDocuments, long propertyId) {
         Optional<PropertyAsset> propertyAssetOptional = propertyAssets.findForUpdateById(propertyId);
         PropertyAsset asset = propertyAssetOptional.orElseThrow(() -> new ItemNotFoundException("No asset found with that id!!"));
         PropertyReviewTransitions.validateResubmission(
@@ -139,10 +138,7 @@ public class PropertyService {
                 coordinatesRepo.saveAllAndFlush(coordinates);
             }
         }
-        return ResponseEntity.ok(PropertyAssetResponse.builder()
-                .propertyAsset(savedAsset)
-                .documents(convertDocToResponse(docs))
-                .build());
+        return ResponseEntity.ok(PropertySubmissionResponse.of(savedAsset));
     }
 
     public ResponseEntity<Page<PropertyAsset>> findPropertyByUserId(long userId, int pageNumber, int pageSize) {
@@ -236,6 +232,65 @@ public class PropertyService {
 
     }
 
+    /**
+     * Answers the survey boundary of a saved property and the boundaries it intersects.
+     *
+     * <p>The overlap check runs against stored geometry, so the property's own documents have to
+     * be excluded: a saved polygon always intersects itself. Identity of the other parcel is
+     * filled in only when the caller is a reviewer.
+     */
+    public ResponseEntity<PropertyOverlapResponse> findPropertyOverlaps(long propertyId, boolean includeIdentity) {
+        PropertyAsset asset = propertyAssets.findById(propertyId)
+                .orElseThrow(() -> new ItemNotFoundException("No asset found with that id!!"));
+        List<Document> propertyDocuments = documents.findByPropertyAssetId(propertyId);
+        Set<Long> ownDocumentIds = new HashSet<>();
+        List<Coordinates> boundary = new ArrayList<>();
+        for (Document document : propertyDocuments) {
+            ownDocumentIds.add(document.getId());
+            if (DocumentType.SURVEY_PLAN.equals(document.getDocumentType()) && boundary.size() < 3) {
+                List<Coordinates> coordinates = coordinatesRepo.findByDocumentId(document.getId());
+                if (coordinates.size() >= 3) boundary = coordinates;
+            }
+        }
+
+        if (boundary.size() < 3) {
+            return ResponseEntity.ok(PropertyOverlapResponse.builder()
+                    .propertyId(asset.getId())
+                    .message("This property has no survey coordinates, so its boundary cannot be mapped.")
+                    .propertyCoordinates(List.of())
+                    .overlaps(List.of())
+                    .build());
+        }
+
+        List<PropertyOverlapResponse.Overlap> overlaps = new ArrayList<>();
+        for (GeomDatum datum : findOverlaps(boundary)) {
+            if (ownDocumentIds.contains(datum.getDocumentId())) continue;
+            Optional<Document> neighbourDocument = documents.findById(datum.getDocumentId());
+            if (neighbourDocument.isEmpty() || neighbourDocument.get().getPropertyAssetId() == propertyId) continue;
+            List<Coordinates> coordinates = coordinatesRepo.findByDocumentId(datum.getDocumentId());
+            if (coordinates.size() < 3) continue;
+            PropertyOverlapResponse.Overlap.OverlapBuilder overlap = PropertyOverlapResponse.Overlap.builder()
+                    .coordinates(PropertyOverlapResponse.Point.of(coordinates));
+            if (includeIdentity) {
+                long neighbourPropertyId = neighbourDocument.get().getPropertyAssetId();
+                overlap.propertyId(neighbourPropertyId);
+                propertyAssets.findById(neighbourPropertyId).ifPresent(neighbour -> overlap
+                        .title(neighbour.getTitle())
+                        .approvalStatus(neighbour.getApprovalStatus() == null ? null : neighbour.getApprovalStatus().name()));
+            }
+            overlaps.add(overlap.build());
+        }
+
+        return ResponseEntity.ok(PropertyOverlapResponse.builder()
+                .propertyId(asset.getId())
+                .message(overlaps.isEmpty()
+                        ? "No overlap found with another registered property."
+                        : "%s overlap(s) found with already registered properties.".formatted(overlaps.size()))
+                .propertyCoordinates(PropertyOverlapResponse.Point.of(boundary))
+                .overlaps(overlaps)
+                .build());
+    }
+
     public List<GeomDatum> findOverlaps(List<Coordinates> inputCoords) {
 
         if (inputCoords.size() < 3) {
@@ -253,7 +308,7 @@ public class PropertyService {
     }
 
     @Transactional
-    public ResponseEntity<Void> approvePropertyAsset(ApprovalRequest request) {
+    public ResponseEntity<Void> approvePropertyAsset(ApprovalRequest request, String authorization) {
         Optional<PropertyAsset> propertyAssetOptional = propertyAssets.findForUpdateById(request.getPropertyId());
         PropertyAsset asset = propertyAssetOptional.orElseThrow(() -> new ItemNotFoundException("No asset found with that id!!"));
         if (ApprovalStatus.APPROVED.equals(request.getStatus())
@@ -262,7 +317,7 @@ public class PropertyService {
             return ResponseEntity.ok().build();
         }
         PropertyReviewTransitions.validateReview(asset.getApprovalStatus(), request);
-        User user = userServiceClient.getUser(asset.getUserId());
+        User user = userServiceClient.getUser(asset.getUserId(), authorization);
         Certificate submissionCertificate = null;
         String rejectionReason = request.getRejectionReason();
         if (ApprovalStatus.APPROVED.equals(request.getStatus())) {
@@ -274,10 +329,20 @@ public class PropertyService {
             submissionCertificate.setUserId(asset.getUserId());
             submissionCertificate.setPropertyId(request.getPropertyId());
             submissionCertificate.setOwner(asset.getBuyerFirstName() + " " + asset.getBuyerLastName());
-            submissionCertificate.setRegisteredBy(asset.getUploadedBy());
+            // The certificate is specified to name the uploader. uploadedBy holds their
+            // relationship to the parties ("Buyer", "Agent"), which read as "registered by
+            // Buyer" on the certificate; the uploader's name is in uploaderName.
+            submissionCertificate.setRegisteredBy(
+                    asset.getUploaderName() != null && !asset.getUploaderName().isBlank()
+                            ? asset.getUploaderName().trim()
+                            : asset.getUploadedBy());
             submissionCertificate.setRegisteredDate(LocalDateTime.now());
             submissionCertificate.setLocation(asset.getPropertyAddress());
             submissionCertificate.setCertificateNo(generateUniqueCertificateNo());
+            // Record which stamp key this certificate was issued under, so its code
+            // still verifies after that key has been replaced for new issuance.
+            // See CertificateStampKeys.
+            submissionCertificate.setStampKeyId(stampKeys.activeKeyId());
         }
         if (ApprovalStatus.RESUBMISSION_REQUESTED.equals(request.getStatus())) {
             asset.setDocumentsToResubmit(request.getPropertyDocuments());
@@ -295,7 +360,91 @@ public class PropertyService {
         propertyAssets.saveAndFlush(asset);
         recordReviewEvent(asset, request.getStatus(), rejectionReason);
         notificationService.notifyUser(request.getStatus(), asset.getPropertyAddress(), user.getEmail(), rejectionReason);
+        publishToSearchIndex(asset, submissionCertificate, authorization);
         return ResponseEntity.ok().build();
+    }
+
+    /**
+     * Makes the approval decision visible to search, or takes the property back out.
+     *
+     * <p>Approval is the point at which a property becomes something a buyer may pay to find,
+     * so approval is what publishes it. Until this existed, nothing put properties into the
+     * index and a paid search could only return nothing.
+     *
+     * <p>Published only with the owner's public-search consent, and withdrawn again on any
+     * decision that is not an approval. Indexing cannot fail the approval: the admin has
+     * decided and the customer has been told, so a search outage is logged and left to the
+     * admin re-index to repair.
+     */
+    private void publishToSearchIndex(PropertyAsset asset, Certificate certificate, String authorization) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            // Only publish a decision that actually stuck. Writing inside the transaction would
+            // leave a property searchable after a rollback — findable, but not approved.
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    writeSearchIndex(asset, certificate, authorization);
+                }
+            });
+            return;
+        }
+        writeSearchIndex(asset, certificate, authorization);
+    }
+
+    private void writeSearchIndex(PropertyAsset asset, Certificate certificate, String authorization) {
+        try {
+            if (ApprovalStatus.APPROVED.equals(asset.getApprovalStatus()) && asset.isPublicSearchConsent()) {
+                Certificate issued = certificate != null ? certificate
+                        : certificates.findByPropertyId(asset.getId()).orElse(null);
+                searchIndexClient.index(asset, issued, authorization);
+            } else {
+                searchIndexClient.remove(asset.getId(), authorization);
+            }
+        } catch (RuntimeException unexpected) {
+            log.error("Search index update for property {} failed unexpectedly", asset.getId(), unexpected);
+        }
+    }
+
+    /**
+     * Brings the search index back in line with the records, for one property.
+     *
+     * <p>Used when a property owner changes public search consent or deletes a property — the
+     * owner's decision, but not something the owner has the privilege to write to the index —
+     * and as the repair path when an approval-time index write failed.
+     */
+    public void refreshSearchIndex(PropertyAsset asset) {
+        publishToSearchIndex(asset, null, null);
+    }
+
+    /** Takes a deleted property out of the index. */
+    public void removeFromSearchIndex(long propertyId) {
+        try {
+            searchIndexClient.remove(propertyId, null);
+        } catch (RuntimeException unexpected) {
+            log.error("Search index removal for property {} failed unexpectedly", propertyId, unexpected);
+        }
+    }
+
+    /**
+     * Re-publishes every approved, consented property and withdraws the rest.
+     *
+     * <p>The admin repair for an index that has fallen behind — after a search outage, or after
+     * the index was rebuilt from scratch. Reports how many properties were published.
+     */
+    public int rebuildSearchIndex(String authorization) {
+        int published = 0;
+        for (PropertyAsset asset : propertyAssets.findAll()) {
+            if (ApprovalStatus.APPROVED.equals(asset.getApprovalStatus()) && asset.isPublicSearchConsent()) {
+                if (searchIndexClient.index(asset, certificates.findByPropertyId(asset.getId()).orElse(null),
+                        authorization)) {
+                    published++;
+                }
+            } else {
+                searchIndexClient.remove(asset.getId(), authorization);
+            }
+        }
+        log.info("Search index rebuild published {} approved properties", published);
+        return published;
     }
 
     public List<PropertyReviewEvent> getReviewHistory(long propertyId) {
@@ -392,6 +541,7 @@ public class PropertyService {
 
     public ResponseEntity<Page<PropertyMinimalResponse>> searchPropertiesMinimal(
             String lgaOrProvince, String city, String state, String country, String title,
+            PropertyTitle propertyTitle,
             int pageNumber, int pageSize) {
         Page<PropertyAsset> assets = propertyAssets.searchMinimalProperties(
                 ApprovalStatus.APPROVED,
@@ -400,6 +550,7 @@ public class PropertyService {
                 state,
                 country,
                 title,
+                propertyTitle,
                 PageRequest.of(pageNumber, pageSize)
         );
 
@@ -414,6 +565,6 @@ public class PropertyService {
     }
 
     public ResponseEntity<Page<PropertyMinimalResponse>> findPublicProperties(int pageNumber, int pageSize) {
-        return searchPropertiesMinimal(null, null, null, null, null, pageNumber, pageSize);
+        return searchPropertiesMinimal(null, null, null, null, null, null, pageNumber, pageSize);
     }
 }

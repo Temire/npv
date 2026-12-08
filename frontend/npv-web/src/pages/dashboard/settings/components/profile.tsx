@@ -1,4 +1,3 @@
-import { Avatar } from "@mui/material";
 import { Formik } from "formik";
 import * as React from "react";
 import { NpvButton, NpvInput, NpvSelect } from "../../../../components";
@@ -9,8 +8,8 @@ import { getUserByEmail, updateUserDetails } from "../../../../services";
 import npvCountries from "countrycitystatejson";
 import { dialCodes } from "../../../../config";
 import { User } from "../../../../types";
-import { StatusPill } from "./components/status-pill";
 import toast from "react-hot-toast";
+import { AxiosError } from "axios";
 
 const validationSchema = Yup.object().shape({
   phone: Yup.string().required("Phone number is required"),
@@ -47,8 +46,8 @@ export const Profile = () => {
 
   React.useEffect(() => {
     if (user_data) {
-      setInitialValues({
-        ...initialValues,
+      setInitialValues((previous) => ({
+        ...previous,
         fullName: user_data?.fullName,
         email: user_data?.email,
         phone: user_data?.phone,
@@ -59,7 +58,7 @@ export const Profile = () => {
         country: dialCodes.find((country) => country.name == user_data?.country)
           ?.code,
         registrationStatus: user_data?.registrationStatus
-      });
+      }));
     }
   }, [user_data]);
 
@@ -74,233 +73,31 @@ export const Profile = () => {
         refetch();
       }, 2000);
     },
-    onError(error: any) {
+    onError(error: AxiosError<{ responseMessage: string }>) {
       console.log(error);
-      toast.error(error.response?.data.responseMessage);
+      toast.error(error.response?.data.responseMessage ?? "Unable to update your profile. Please try again.");
     }
   });
 
   const handleUpdateUser = (values: User) => {
     const countryName = npvCountries.getCountryByShort(values.country).name;
     const payload = { ...values, country: countryName, userId: user?.id };
-    console.log(payload);
     onUpdateUserDetails.mutate(payload);
   };
 
-  return (
-    <div className="w-full max-w-[811px]">
-      <div className="pb-3 mb-5">
-        <p className="text-[20px] font-semibold text-black">User information</p>
-        <p className="font-inter text-[13px] font-normal">
-          Your personal information.
-        </p>
-      </div>
 
-      <div className="my-6 mb-12 flex items-center gap-4">
-        <div className="relative">
-          <Avatar
-            sx={{ width: "88px", height: "88px" }}
-            className="!border !cursor-pointer"
-          />
-          <div className="absolute"></div>
-        </div>
-        <div>
-          <p className="text-[16px] font-semibold mb-2">{user?.fullName}</p>
-          <div className="flex items-center gap-2">
-            <p className="text-gray-500 font-semibold text-[13px]">
-              Registration status:
-            </p>
-            <StatusPill registrationStatus={initialValues.registrationStatus} />
-          </div>
-        </div>
-      </div>
-
-      <div>
-        <Formik
-          enableReinitialize
-          initialValues={initialValues}
-          validationSchema={validationSchema}
-          onSubmit={async (values) => {
-            handleUpdateUser(values);
-          }}>
-          {({
-            handleBlur,
-            handleSubmit,
-            handleChange,
-            values: {
-              fullName,
-              email,
-              phone,
-              addressLine1,
-              addressLine2,
-              city,
-              state,
-              country
-            }
-          }) => (
-            <form onSubmit={handleSubmit}>
-              <div className="mb-10 flex flex-wrap gap-5">
-                {/* <div className="w-full lg:w-[calc(50%-10px)]">
-                  <NpvInput
-                    fullWidth
-                    label="Full name"
-                    type="test"
-                    name="fullName"
-                    placeholder="James"
-                    value={fullName}
-                    onChange={handleChange}
-                    onBlur={handleBlur}
-                    disabled
-                  />
-                </div>
-                <div className="w-full lg:w-[calc(50%-10px)]">
-                  <NpvInput
-                    fullWidth
-                    label="Email"
-                    type="text"
-                    name="email"
-                    placeholder="example@example.com"
-                    value={email}
-                    onChange={handleChange}
-                    onBlur={handleBlur}
-                    disabled
-                  />
-                </div> */}
-                <NpvInput
-                  fullWidth
-                  label="Full name"
-                  type="test"
-                  name="fullName"
-                  placeholder="James"
-                  value={fullName}
-                  onChange={handleChange}
-                  onBlur={handleBlur}
-                  disabled
-                />
-                <div className="w-full lg:w-[calc(50%-10px)]">
-                  <NpvInput
-                    fullWidth
-                    label="Email"
-                    type="text"
-                    name="email"
-                    placeholder="example@example.com"
-                    value={email}
-                    onChange={handleChange}
-                    onBlur={handleBlur}
-                    disabled
-                  />
-                </div>
-                <div className="w-full lg:w-[calc(50%-10px)]">
-                  <NpvInput
-                    fullWidth
-                    label="Phone number"
-                    type="number"
-                    name="phone"
-                    placeholder="+(123)-45-6789-012"
-                    value={phone}
-                    onChange={handleChange}
-                    onBlur={handleBlur}
-                  />
-                </div>
-                <div className="flex flex-col gap-4 w-full">
-                  <NpvInput
-                    fullWidth
-                    label="Street address"
-                    type="text"
-                    name="addressLine1"
-                    placeholder="Enter street address"
-                    value={addressLine1}
-                    onChange={handleChange}
-                    onBlur={handleBlur}
-                  />
-                  <NpvInput
-                    fullWidth
-                    label="Address 2"
-                    type="text"
-                    name="addressLine2"
-                    placeholder="Enter address 2"
-                    value={addressLine2}
-                    onChange={handleChange}
-                    onBlur={handleBlur}
-                  />
-                  <NpvSelect
-                    fullWidth
-                    label="Country"
-                    type="text"
-                    name="country"
-                    placeholder="Choose type"
-                    value={country}
-                    onChange={handleChange}
-                    onBlur={handleBlur}
-                    hasObjects
-                    useValue
-                    selectableObjects={npvCountries
-                      .getCountries()
-                      ?.map((countryItem: any) => ({
-                        name: (
-                          <div className="flex">
-                            <div className="pr-2">{countryItem.emoji}</div>
-                            {countryItem.name}
-                          </div>
-                        ),
-                        value: countryItem.shortName
-                      }))}
-                  />
-                  <div className="flex flex-wrap gap-5 items-start">
-                    <div className="w-full lg:w-[calc(50%-10px)]">
-                      <NpvSelect
-                        fullWidth
-                        label="State"
-                        type="text"
-                        name="state"
-                        placeholder="Choose state"
-                        value={state}
-                        onChange={handleChange}
-                        onBlur={handleBlur}
-                        hasObjects
-                        useValue
-                        selectableObjects={npvCountries
-                          .getStatesByShort(country)
-                          ?.map((state: string) => ({
-                            name: <div className="flex">{state}</div>,
-                            value: state
-                          }))}
-                      />
-                    </div>
-                    <div className="w-full lg:w-[calc(50%-10px)]">
-                      <NpvSelect
-                        fullWidth
-                        label="City"
-                        type="text"
-                        name="city"
-                        placeholder="Choose city"
-                        value={city}
-                        onChange={handleChange}
-                        onBlur={handleBlur}
-                        hasObjects
-                        useValue
-                        selectableObjects={npvCountries
-                          .getCities(country, state)
-                          ?.map((city: string) => ({
-                            name: <div className="flex">{city}</div>,
-                            value: city
-                          }))}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <NpvButton
-                isDisabled={onUpdateUserDetails.isPending}
-                loading={onUpdateUserDetails.isPending}
-                // className="!text-[#F3F3F3] !normal-case !text-[16px] !font-semibold !font-montserrat !rounded-[12px] !bg-npv_purple !px-8 !py-4 !mb-10 !w-fit"
-                type="submit">
-                Save changes
-              </NpvButton>
-            </form>
-          )}
-        </Formik>
-      </div>
-    </div>
-  );
+  return <section className="panel"><div className="panel-head"><h2>Profile information</h2></div>
+    <Formik enableReinitialize initialValues={initialValues} validationSchema={validationSchema} onSubmit={handleUpdateUser}>
+      {({handleSubmit,handleChange,handleBlur,values}) => <form onSubmit={handleSubmit}><div className="form-grid">
+        <NpvInput fullWidth name="fullName" label="Full name" value={values.fullName} disabled />
+        <NpvInput fullWidth name="email" label="Email address" type="email" value={values.email} disabled />
+        <NpvInput fullWidth name="phone" label="Phone number" type="tel" value={values.phone} onChange={handleChange} onBlur={handleBlur} />
+        <NpvInput fullWidth name="addressLine1" label="Address line 1" value={values.addressLine1} onChange={handleChange} onBlur={handleBlur} />
+        <NpvInput fullWidth name="addressLine2" label="Address line 2" value={values.addressLine2} onChange={handleChange} onBlur={handleBlur} />
+        <NpvSelect fullWidth name="city" label="City" value={values.city} onChange={handleChange} onBlur={handleBlur} hasObjects useValue selectableObjects={npvCountries.getCities(values.country,values.state)?.map((city:string)=>({name:city,value:city})) || []} />
+        <NpvSelect fullWidth name="state" label="State" value={values.state} onChange={handleChange} onBlur={handleBlur} hasObjects useValue selectableObjects={npvCountries.getStatesByShort(values.country)?.map((state:string)=>({name:state,value:state})) || []} />
+        <NpvSelect fullWidth name="country" label="Country" value={values.country} onChange={handleChange} onBlur={handleBlur} hasObjects useValue selectableObjects={npvCountries.getCountries().map((country: { name: string; shortName: string })=>({name:country.name,value:country.shortName}))} />
+      </div><div className="actions end"><NpvButton type="submit" isDisabled={onUpdateUserDetails.isPending} loading={onUpdateUserDetails.isPending}>Save changes</NpvButton></div></form>}
+    </Formik>
+  </section>;
 };

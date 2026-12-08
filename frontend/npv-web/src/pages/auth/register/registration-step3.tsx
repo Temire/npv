@@ -1,3 +1,4 @@
+import { AxiosError } from "axios";
 import { Formik } from "formik";
 import * as React from "react";
 import * as Yup from "yup";
@@ -18,7 +19,6 @@ import { DASHBOARD_URL } from "../../../utils/routes.url";
 import { NpvButton } from "../../../components";
 import { useAuth, useUser } from "../../../context";
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
 import npvCountries from "countrycitystatejson";
 
 interface IUserAddress {
@@ -58,28 +58,25 @@ const CompleteRegistration = () => {
     if (isLoggedIn && user?.registrationStatus == "COMPLETED") {
       navigate(DASHBOARD_URL);
     }
-  }, [isLoggedIn]);
+  }, [isLoggedIn, navigate, user?.registrationStatus]);
 
   const onCompleteRegistration = useMutation({
     mutationKey: ["userAddress"],
     mutationFn: userRegistrationComplete,
     onSuccess(data) {
-      console.log(data);
       toast.success("Address details added successfully!");
       navigate(DASHBOARD_URL);
       setUser({ ...user, registrationStatus: data?.step });
       // goToNextRegistrationPage(data?.step);
     },
-    onError(error: any) {
-      console.log(error);
-      toast.error(error.response?.data.responseMessage);
+    onError(error: AxiosError<{ responseMessage: string }>) {
+      toast.error(error.response?.data.responseMessage ?? "Unable to complete registration. Please try again.");
     }
   });
 
   const handleCompleteRegistration = (values: IUserAddress) => {
     const countryName = npvCountries.getCountryByShort(values.country).name;
     const payload = { ...values, country: countryName };
-    console.log(payload);
     onCompleteRegistration.mutate(payload);
   };
 
@@ -129,6 +126,7 @@ const CompleteRegistration = () => {
           }) => {
             return (
               <form onSubmit={handleSubmit}>
+                <p className="registration-eyebrow">Registration</p>
                 <h2 className="font-semibold text-[#313131] text-[24px] lg:text-[40px] mb-4">
                   Address Details
                 </h2>
@@ -136,6 +134,10 @@ const CompleteRegistration = () => {
                   Let's get you all set up so you can access your personal
                   account.
                 </p>
+                <ol className="registration-steps" aria-label="Registration progress">
+                  <li>1 Identity details</li>
+                  <li aria-current="step">2 Address details</li>
+                </ol>
 
                 <div className="flex flex-col gap-4">
                   <NpvInput
@@ -171,7 +173,7 @@ const CompleteRegistration = () => {
                     useValue
                     selectableObjects={npvCountries
                       .getCountries()
-                      ?.map((countryItem: any) => ({
+                      ?.map((countryItem: { emoji: string; name: string; shortName: string }) => ({
                         name: (
                           <div className="flex">
                             <div className="pr-2">{countryItem.emoji}</div>

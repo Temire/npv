@@ -1,4 +1,5 @@
 import { Button, IconButton } from "@mui/material";
+import { AxiosError } from "axios";
 import { useMutation } from "@tanstack/react-query";
 import { FieldArray, Form, Formik } from "formik";
 import { useState } from "react";
@@ -79,8 +80,8 @@ export const VerifyModal = ({ isOpen, closeModal }: VerifyModalProps) => {
   const [showOverlapMap, setShowOverlapMap] = useState(false);
   const [overlapData, setOverlapData] = useState<{
     message: string;
-    searchCoordinates: any[];
-    overlapCoordinates: any[][];
+    searchCoordinates: { latitude: number; longitude: number }[];
+    overlapCoordinates: { latitude: number; longitude: number }[][];
   }>({
     message: "",
     searchCoordinates: [],
@@ -102,7 +103,7 @@ export const VerifyModal = ({ isOpen, closeModal }: VerifyModalProps) => {
         closeModal();
       }
     },
-    onError: (error: any) => {
+    onError: (error: AxiosError<{ message?: string; responseMessage?: string }>) => {
       toast.error(
         error?.response?.data?.message ||
           error?.response?.data?.responseMessage ||
@@ -198,7 +199,7 @@ export const VerifyModal = ({ isOpen, closeModal }: VerifyModalProps) => {
                       </p>
                     </div>
                     <div className="flex flex-col w-full gap-5">
-                      {values?.sideData?.map((data: any, index: number) => (
+                      {values?.sideData?.map((data, index) => (
                         <div
                           className={`w-full border border-py_black-100 p-3 rounded-[12px] divide-x-2`}
                           key={index}

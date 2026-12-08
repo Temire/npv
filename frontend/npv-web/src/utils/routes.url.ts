@@ -26,3 +26,7 @@ export const DATA_PORTAL_URL = "/data-portal";
 export const SETTINGS_URL = "/settings";
 
 export const SUPPORT_URL = "/support";
+
+// Public: where a certificate of submission's barcode and stamp code are checked. Reachable
+// without signing in, because the person checking a certificate is usually not a customer.
+export const VERIFY_CERTIFICATE_URL = "/verify-certificate";

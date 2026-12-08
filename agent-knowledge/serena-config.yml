@@ -1,0 +1,6 @@
+gui_log_window: false
+web_dashboard: false
+web_dashboard_open_on_launch: false
+token_count_estimator: CHAR_COUNT
+projects: []
+fixed_tools: [find_symbol, get_symbols_overview, find_referencing_symbols, search_for_pattern]

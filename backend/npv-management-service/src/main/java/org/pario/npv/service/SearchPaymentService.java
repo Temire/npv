@@ -19,6 +19,12 @@ public class SearchPaymentService {
     private final SearchPayments payments;
     private final PaystackClient paystack;
     @Value("${payment.search.amount-kobo}") private long amountKobo;
+    /**
+     * Board definition of a one-time purchase: one search returning up to this many
+     * results, plus one downloadable report of those results. Stamped onto each purchase so
+     * a later change to the configured cap cannot retroactively shrink what someone bought.
+     */
+    @Value("${payment.search.result-cap:10}") private long resultCap;
 
     public SearchPaymentResponse initialize(String userEmail) {
         if (userEmail == null || userEmail.isBlank()) throw new PaymentFailedException("Authenticated user is required");
@@ -39,6 +45,7 @@ public class SearchPaymentService {
         payment.setStatus(PaymentStatus.PENDING);
         payment.setCheckoutUrl(response.getData().getAuthorizationUrl());
         payment.setAccessCode(response.getData().getAccessCode());
+        payment.setResultCap(resultCap);
         payments.save(payment);
         return SearchPaymentResponse.builder().reference(ref).checkoutUrl(payment.getCheckoutUrl())
                 .status(payment.getStatus().name()).paid(false).build();

@@ -2,13 +2,11 @@ package org.pario.npv.config.security;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import java.security.Key;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
@@ -18,8 +16,19 @@ import java.util.function.Function;
 @Slf4j
 @Service
 public class JwtService {
-    @Value("${security.jwt.secret-key}")
-    private String secretKey;
+
+    /** The keys a token may be signed with, selected by the token's own {@code kid}. */
+    private final JwtKeyring keyring;
+
+    /**
+     * One constructor, annotated on purpose. A second constructor added "for
+     * tests" leaves Spring with no single autowire candidate, which fails context
+     * start-up while every unit test still passes.
+     */
+    @Autowired
+    public JwtService(JwtKeyring keyring) {
+        this.keyring = keyring;
+    }
 
     @Value("${security.jwt.expiration-time}")
     private long jwtExpiration;
@@ -72,14 +81,11 @@ public class JwtService {
     private Claims extractAllClaims(String token) {
         return Jwts
                 .parserBuilder()
-                .setSigningKey(getSignInKey())
+                // Resolved per token from its kid, so a token signed with a retired
+                // key still verifies while new tokens use the current one.
+                .setSigningKeyResolver(keyring.resolver())
                 .build()
                 .parseClaimsJws(token)
                 .getBody();
-    }
-
-    private Key getSignInKey() {
-        byte[] keyBytes = Decoders.BASE64.decode(secretKey);
-        return Keys.hmacShaKeyFor(keyBytes);
     }
 }

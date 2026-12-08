@@ -1,0 +1,39 @@
+project_name: npv
+encoding: utf-8
+ignore_all_files_in_gitignore: true
+ignored_paths:
+- .worktrees/**
+- .agent-tools/**
+- '**/node_modules/**'
+- '**/target/**'
+- '**/dist/**'
+- '**/.env*'
+- '**/*.p12'
+- '**/private-key*'
+read_only: true
+fixed_tools:
+- find_symbol
+- get_symbols_overview
+- find_referencing_symbols
+- search_for_pattern
+language_servers:
+- typescript
+included_apis: []
+excluded_apis: []
+excluded_tools: []
+included_optional_tools: []
+read_only_memory_patterns: []
+ignored_memory_patterns: []
+ls_specific_settings: {}
+ls_workspace_folders:
+- .
+ls_additional_workspace_folders: []
+initial_prompt: ''
+activation_command_timeout: 180.0
+default_modes: null
+added_modes: null
+symbol_info_budget: null
+language_backend: null
+agent_interface: null
+line_ending: null
+activation_command: null

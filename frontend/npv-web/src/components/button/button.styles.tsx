@@ -1,6 +1,6 @@
 import { Button, styled } from "@mui/material";
 
-export const ButtonBox = styled(Button)(({}) => ({
+export const ButtonBox = styled(Button)(() => ({
   borderRadius: "8px",
   padding: "0.75rem 1rem",
   textAlign: "center", // Typo: Change "ecnter" to "center"

@@ -62,13 +62,12 @@ export const PersonalDetails = ({ handleNext }: { handleNext: any }) => {
     if (isLoggedIn && user?.registrationStatus == "COMPLETED") {
       navigate(DASHBOARD_URL);
     }
-  }, [isLoggedIn]);
+  }, [isLoggedIn, navigate, user?.registrationStatus]);
 
   const onUserIdInfoRegistration = useMutation({
     mutationKey: ["userIdInfo"],
     mutationFn: userRegistrationStep2,
     onSuccess(data) {
-      console.log(data);
       toast.success("Identity documents added successfully!");
       setUser({ ...user, registrationStatus: data?.nextStep });
 
@@ -76,7 +75,6 @@ export const PersonalDetails = ({ handleNext }: { handleNext: any }) => {
     },
     onError(error: any) {
       toast.error(error?.response?.data?.responseMessage);
-      console.log(error);
     }
   });
 
@@ -90,13 +88,11 @@ export const PersonalDetails = ({ handleNext }: { handleNext: any }) => {
       }),
 
     onSuccess(data) {
-      console.log(data);
       setOpenImageDialog(false);
       setUploadedFile(data);
     },
 
-    onError(error) {
-      console.log(error);
+    onError() {
       toast.error(
         "An error occurred while uploading your file, please try again."
       );
@@ -115,7 +111,6 @@ export const PersonalDetails = ({ handleNext }: { handleNext: any }) => {
 
     if (selectedFile) {
       fileData.append("file", selectedFile);
-      console.log(selectedFile);
 
       onUploadId.mutate(fileData);
     }

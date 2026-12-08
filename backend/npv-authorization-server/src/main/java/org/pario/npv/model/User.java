@@ -56,6 +56,7 @@ public class User implements UserDetails {
         return List.of(authority);
     }
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
     public String getPassword() {
         return password;
     }

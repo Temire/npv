@@ -30,6 +30,12 @@ import java.util.List;
 @RequiredArgsConstructor
 @Slf4j
 public class ApiAdvice {
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    public ResponseEntity<Response> handleAccessDenied(org.springframework.security.access.AccessDeniedException e) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
+                new Response("403", "Access is not permitted", List.of()));
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ResponseEntity<Response> handleValidationException(MethodArgumentNotValidException e) {

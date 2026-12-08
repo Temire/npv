@@ -30,6 +30,8 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
                 .authorizeHttpRequests(authorize -> authorize
+                        .requestMatchers(org.springframework.http.HttpMethod.PUT, "/api/v1/user/support/settings").hasAuthority("ROLE_SUPER_ADMIN")
+                        .requestMatchers("/api/v1/user/password", "/api/v1/user/support/**", "/api/v1/user/preferences").authenticated()
                         .requestMatchers("/api/v1/user/admin/login").permitAll()
                         .requestMatchers("/api/v1/user/admin/create", "/api/v1/user/manage-admin", "/api/v1/user/update-admin-password/**")
                         .hasAuthority("ROLE_SUPER_ADMIN")

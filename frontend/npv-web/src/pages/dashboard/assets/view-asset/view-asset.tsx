@@ -1,3 +1,5 @@
+import { StoredImage } from "../../../../components/stored-image";
+import { PageTitle } from "../../../../components/page-title";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import * as React from "react";
 
@@ -6,7 +8,7 @@ import { NpvTabs } from "../../../../components/tabs/npvTabs";
 import PropertyDetails from "./components/property-detalls";
 import { useParams, useNavigate, generatePath } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getPropertyCertificate, getPropertyDocuments, getPropertyReviewHistory, getSingleProperty, setPropertyPublicSearchConsent } from "../../../../services";
+import { getPropertyCertificate, getPropertyCertificateContent, getPropertyDocuments, getPropertyOverlaps, getPropertyReviewHistory, getSingleProperty, setPropertyPublicSearchConsent } from "../../../../services";
 import { FaArrowLeftLong, FaArrowRightLong } from "react-icons/fa6";
 import { useUser } from "../../../../context";
 import MapView from "./components/map-view";
@@ -34,7 +36,7 @@ const ViewAsset = () => {
   const ref = React.useRef<any>(null);
 
   const { data: property_data, isLoading: property_isLoading } = useQuery({
-    queryKey: ["GetSingleProperty"],
+    queryKey: ["GetSingleProperty", propertyId],
     queryFn: () =>
       getSingleProperty({
         propertyId: propertyId,
@@ -51,18 +53,35 @@ const ViewAsset = () => {
     queryFn: () => getPropertyCertificate({ propertyId }),
     enabled: !!propertyId && property_data?.approvalStatus === "APPROVED",
   });
+  // The specified certificate content: statement, documents submitted and stamp code. Composed
+  // by the service so the printed certificate and the screen say the same thing.
+  const { data: certificate_content } = useQuery({
+    queryKey: ["GetPropertyCertificateContent", propertyId],
+    queryFn: () => getPropertyCertificateContent({ propertyId }),
+    enabled: !!propertyId && property_data?.approvalStatus === "APPROVED",
+    retry: false,
+  });
   const { data: review_history = [] } = useQuery({
     queryKey: ["GetPropertyReviewHistory", propertyId],
     queryFn: () => getPropertyReviewHistory({ propertyId }),
     enabled: !!propertyId,
   });
   const { data: documents_data, isLoading: documents_isLoading } = useQuery({
-    queryKey: ["GetPropertyDocuments"],
+    queryKey: ["GetPropertyDocuments", propertyId],
     queryFn: () =>
       getPropertyDocuments({
         propertyId: propertyId,
       }),
     enabled: !!propertyId,
+  });
+
+  // Fetched with the map, not with the page: the boundary comparison is only needed once the
+  // owner asks to see it.
+  const { data: overlap_data } = useQuery({
+    queryKey: ["GetPropertyOverlaps", propertyId],
+    queryFn: () => getPropertyOverlaps({ propertyId }),
+    enabled: !!propertyId && currentView === "MapView",
+    retry: false,
   });
 
   const handleChange = (_event: React.SyntheticEvent, newValue: string) => {
@@ -160,10 +179,20 @@ const ViewAsset = () => {
 
   const propertyData = property_data && property_data;
   const documentsData = (documents_data && documents_data) || [];
+  // The boundary belongs to the survey plan. Taking the first document instead left the map
+  // empty whenever another document type happened to be returned first.
+  const surveyCoordinates =
+    overlap_data?.propertyCoordinates?.length
+      ? overlap_data.propertyCoordinates
+      : (documentsData.find(
+          (entry: any) =>
+            entry?.document?.documentType === "SURVEY_PLAN" &&
+            (entry?.coordinates?.length ?? 0) >= 3
+        )?.coordinates ?? []);
 
   return (
-    <section>
-      {/* Split View */}
+    <section className="property-detail-page">
+      <PageTitle title="Property details" subtitle="Review the information, documents and updates for this property." />
       <Button
         onClick={goBack}
         variant="text"
@@ -172,17 +201,18 @@ const ViewAsset = () => {
         <FaArrowLeftLong />
         Go back
       </Button>
-      <div className="flex flex-wrap gap-6 items-start">
-        <div className="w-full lg:w-[calc(70%-12px)]">
+      <div className="detail-columns">
+        <div className="detail-primary">
           {property_isLoading || documents_isLoading ? (
             <SkeletonLoader />
           ) : (
             <>
+              <div className="panel property-identity"><h2>{propertyData?.title || "Property"}</h2><p>{[propertyData?.propertyAddress, propertyData?.city, propertyData?.state].filter(Boolean).join(", ")}</p><span className={getStatus(propertyData?.approvalStatus)}>{formatStatusName(propertyData?.approvalStatus)}</span></div>
               {/* Image View */}
-              <div className="flex flex-wrap gap-6 items-stretch mb-10">
+              <div className="detail-images">
                 <div className="w-full border border-gray-300 bg-gray-50 h-[200px] lg:h-[400px] border-dashed lg:w-[calc(50%-12px)] rounded-[8px]">
                   {propertyData?.mainPropertyImageUrl ? (
-                    <img
+                    <StoredImage
                       src={formatImageUrl(propertyData?.mainPropertyImageUrl)}
                       className="w-full h-full object-cover rounded-[8px]"
                     />
@@ -196,7 +226,7 @@ const ViewAsset = () => {
                 <div className="flex flex-col gap-5 w-full lg:w-[calc(50%-12px)] h-[400px]">
                   <div className="w-full border border-gray-300 bg-gray-50 h-[calc(50%-10px)] border-dashed rounded-[8px]">
                     {propertyData?.propertyImageUrl1 ? (
-                      <img
+                      <StoredImage
                         src={formatImageUrl(propertyData?.propertyImageUrl1)}
                         className="w-full h-full object-cover rounded-[8px]"
                       />
@@ -208,7 +238,7 @@ const ViewAsset = () => {
                   </div>
                   <div className="w-full border border-gray-300 bg-gray-50 h-[calc(50%-10px)] border-dashed rounded-[8px]">
                     {propertyData?.propertyImageUrl2 ? (
-                      <img
+                      <StoredImage
                         src={formatImageUrl(propertyData?.propertyImageUrl2)}
                         className="w-full h-full object-cover rounded-[8px]"
                       />
@@ -222,7 +252,7 @@ const ViewAsset = () => {
               </div>
 
               {/* Details View */}
-              <div className="border p-4 rounded-[8px]">
+              <div className="panel">
                 <NpvTabs
                   value={currentView}
                   handleChange={handleChange}
@@ -246,7 +276,11 @@ const ViewAsset = () => {
                   {currentView === "MapView" && (
                     <section>
                       {propertyData && documentsData && (
-                        <MapView surveyData={documentsData[0]?.coordinates} />
+                        <MapView
+                          surveyData={surveyCoordinates}
+                          overlaps={overlap_data?.overlaps}
+                          overlapMessage={overlap_data?.message}
+                        />
                       )}
                     </section>
                   )}
@@ -261,12 +295,12 @@ const ViewAsset = () => {
             </>
           )}
         </div>
-        <div className="w-full lg:w-[calc(30%-12px)]">
+        <div className="detail-secondary">
           {property_isLoading || documents_isLoading ? (
             <SidebarSkeletonLoader />
           ) : (
             <>
-              <div className="border p-4 rounded-[8px] flex flex-col gap-8">
+              <div className="panel detail-side-panel">
                 <div className="">
                   <p className="text-[15px] font-semibold mb-2">Status</p>
                   <div
@@ -289,7 +323,7 @@ const ViewAsset = () => {
                 {user?.id != null && Number(user.id) === Number(propertyData?.userId) && (
                   <div className="rounded-lg border border-slate-200 p-4">
                     <div className="flex items-center justify-between gap-4">
-                      <div>
+                      <div className="property-detail-page">
                         <p className="font-semibold">Public property search</p>
                         <p className="text-sm text-slate-600">Allow this approved property to appear in public search results. Only its city and district are shown.</p>
                       </div>
@@ -455,6 +489,7 @@ const ViewAsset = () => {
           buyerAddress={certificate_data?.location}
           certificateNo={certificate_data?.certificateNo}
           registeredDate={certificate_data?.registeredDate}
+          content={certificate_content}
         />
       </div>
     </section>

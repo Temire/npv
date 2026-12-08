@@ -1,11 +1,45 @@
+spring:
+  config:
+    # Secrets are read as ordinary Spring properties from a directory of files,
+    # one file per property, using Spring Boot's built-in "configtree" support.
+    # No secrets-manager client, no provider name and no provider-specific
+    # syntax appears anywhere in this file, so switching secrets manager never
+    # touches the application. Whichever provider is in use writes that
+    # directory; see infra/secrets/README.md for the contract and the adapters.
+    #
+    # "optional:" so a developer, a test run or CI with no provider configured
+    # still starts and falls back to the ${...} defaults below. Imported values
+    # take precedence over the document that imports them, so a materialized
+    # secret wins over the fallback.
+    # Per-service directory, not one shared one: cdn-service has no business
+    # being able to read another service's database password off the disk.
+    import: optional:configtree:${NPV_SECRETS_DIR:${user.home}/.npv/secrets/cdn-service}/
+
 app:
   cdn:
-    dir: /home/pario/cdn/
+    allowed-origins: ${CDN_ALLOWED_ORIGINS:http://localhost:5174,http://localhost:5175}
+    dir: ${CDN_STORAGE_DIR:${user.home}/.npv/cdn}
     link-signing-secret: ${CDN_LINK_SIGNING_SECRET:}
+  secrets:
+    # The directory the provider materialized this service's secrets into. It is
+    # deliberately the same expression as the configtree import above, so the
+    # directory the service reads at start-up and the directory it re-reads on a
+    # reload cannot drift apart. Still no provider name anywhere.
+    dir: ${NPV_SECRETS_DIR:${user.home}/.npv/secrets/cdn-service}
+    # How long a replaced signing secret stays acceptable for verification after
+    # a reload. A signed link lives at most 600 seconds (see SignedDownloadApi),
+    # so anything shorter turns a rotation into 404s for links already issued.
+    reload-grace-seconds: ${NPV_SECRETS_RELOAD_GRACE_SECONDS:600}
+    # Optional second gate on POST /internal/secrets/reload, on top of the
+    # loopback and no-proxy-header checks the endpoint always applies. Set it
+    # (usually by letting the provider materialize app.secrets.reload-token) and
+    # the endpoint additionally requires that value in X-Npv-Secrets-Reload.
+    # Empty means not required. Changing it needs a restart.
+    reload-token: ${NPV_SECRETS_RELOAD_TOKEN:}
 
 server:
   port: 8900
   compression:
     enabled: true
-    mime-types: mage/jpeg,image/png,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document
+    mime-types: image/jpeg,image/png,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document
     min-response-size: 1024

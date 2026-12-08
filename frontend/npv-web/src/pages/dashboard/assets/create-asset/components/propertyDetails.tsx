@@ -176,11 +176,9 @@ export const PropertyDetails = ({
   return (
     <div className="w-full">
       <h2 className="mb-2 text-black text-[22px] font-semibold">
-        Property and transaction details
+        Property details
       </h2>
-      <p className="text-[#707070] text-[15px] mb-7">
-        Enter the information as it appears on your supporting documents. Fields marked required must be completed.
-      </p>
+
 
       <div className="my-6">
         <Formik
@@ -238,12 +236,11 @@ export const PropertyDetails = ({
               transactionDate
             }
           }) => (
-            <form onSubmit={handleSubmit}>
-              <div className="flex flex-col gap-4 mb-10">
-                <h3 className="npv-section-title !mt-0">Property identity</h3>
-                <div className="flex flex-wrap items-start gap-5">
-                  <div className="w-full lg:w-[calc(50%-10px)]">
-                    <NpvInput
+            <div className="npv-property-form-layout">
+            <form className="npv-form-fields" onSubmit={handleSubmit}>
+              <div className="property-details-fields">
+<div className="form-grid">
+<NpvInput
                       fullWidth
                       label="Property name"
                       type="text"
@@ -253,9 +250,139 @@ export const PropertyDetails = ({
                       onChange={handleChange}
                       onBlur={handleBlur}
                     />
-                  </div>
-                  <div className="w-full lg:w-[calc(50%-10px)]">
-                    <NpvSelect
+<NpvInput
+                  fullWidth
+                  label="Property address"
+                  type="text"
+                  name="propertyAddress"
+                  placeholder="Enter property address"
+                  value={propertyAddress}
+                  onChange={handleChange}
+                  onBlur={handleBlur}
+                />
+<NpvInput
+                      fullWidth
+                      label="Buyer first name"
+                      type="text"
+                      name="buyerFirstName"
+                      placeholder="Enter buyer's first name"
+                      value={buyerFirstName}
+                      onChange={handleChange}
+                      onBlur={handleBlur}
+                    />
+<NpvInput
+                      fullWidth
+                      label="Buyer last name (Surname)"
+                      type="text"
+                      name="buyerLastName"
+                      placeholder="Enter buyer's last name"
+                      value={buyerLastName}
+                      onChange={handleChange}
+                      onBlur={handleBlur}
+                    />
+<NpvInput
+                  fullWidth
+                  label="Buyer's address"
+                  type="text"
+                  name="buyerAddress"
+                  placeholder="Enter buyer's address"
+                  value={buyerAddress}
+                  onChange={handleChange}
+                  onBlur={handleBlur}
+                />
+<NpvInput
+                      fullWidth
+                      label="Seller's first name"
+                      type="text"
+                      name="sellerFirstName"
+                      placeholder="Enter seller's first name"
+                      value={sellerFirstName}
+                      onChange={handleChange}
+                      onBlur={handleBlur}
+                    />
+<NpvInput
+                      fullWidth
+                      label="Seller's last name (Surname)"
+                      type="text"
+                      name="sellerLastName"
+                      placeholder="Enter seller's last name"
+                      value={sellerLastName}
+                      onChange={handleChange}
+                      onBlur={handleBlur}
+                    />
+<NpvInput
+                  fullWidth
+                  label="Seller's address"
+                  type="text"
+                  name="sellerAddress"
+                  placeholder="Enter seller's address"
+                  value={sellerAddress}
+                  onChange={handleChange}
+                  onBlur={handleBlur}
+                />
+</div>
+<h3 className="npv-section-title">Submitter details</h3>
+<div className="form-grid">
+<NpvInput
+                      fullWidth
+                      label="Submitter name"
+                      type="text"
+                      name="uploaderName"
+                      placeholder="Enter submitter's full name"
+                      value={uploaderName}
+                      onChange={handleChange}
+                      onBlur={handleBlur}
+                    />
+<NpvInput
+                      fullWidth
+                      label="Submitter email"
+                      type="email"
+                      name="uploaderEmail"
+                      placeholder="Enter submitter email"
+                      value={uploaderEmail}
+                      onChange={handleChange}
+                      onBlur={handleBlur}
+                    />
+<NpvInput
+                      fullWidth
+                      label="Submitter phone number"
+                      type="tel"
+                      name="uploaderPhone"
+                      placeholder="Enter submitter phone number"
+                      value={uploaderPhone}
+                      onChange={handleChange}
+                      onBlur={handleBlur}
+                    />
+<NpvInput
+                      fullWidth
+                      label="Submitter address"
+                      type="text"
+                      name="uploaderAddress"
+                      placeholder="Enter submitter's address"
+                      value={uploaderAddress}
+                      onChange={handleChange}
+                      onBlur={handleBlur}
+                    />
+</div>
+<NpvSelect
+                      fullWidth
+                      label="Relationship to parties"
+                      type="text"
+                      name="relationshipToParties"
+                      placeholder="Choose option"
+                      value={relationshipToParties}
+                      onChange={handleChange}
+                      onBlur={handleBlur}
+                      hasObjects
+                      useValue
+                      selectableObjects={[
+                        { name: "Owner", value: "Owner" },
+                        { name: "Agent", value: "Agent" },
+                        { name: "Lawyer ", value: "Lawyer" }
+                      ]}
+                    /><h3 className="npv-section-title">Property and transaction information</h3>
+<div className="form-grid">
+<NpvSelect
                       fullWidth
                       label="Property title"
                       type="text"
@@ -268,106 +395,20 @@ export const PropertyDetails = ({
                       useValue
                       selectableObjects={propertyTitles}
                     />
-                  </div>
-                </div>
-                <h3 className="npv-section-title">Buyer and seller</h3>
-                <div className="flex flex-wrap items-start gap-5">
-                  <div className="w-full lg:w-[calc(50%-10px)]">
-                    <NpvInput
+<NpvSelect
                       fullWidth
-                      label="Buyer last name (Surname)"
+                      label="Property Type"
                       type="text"
-                      name="buyerLastName"
-                      placeholder="Enter buyer's last name"
-                      value={buyerLastName}
+                      name="propertyType"
+                      placeholder="Choose option"
+                      value={propertyType}
                       onChange={handleChange}
                       onBlur={handleBlur}
+                      hasObjects
+                      useValue
+                      selectableObjects={propertyTypes}
                     />
-                  </div>
-                  <div className="w-full lg:w-[calc(50%-10px)]">
-                    <NpvInput
-                      fullWidth
-                      label="Buyer first name"
-                      type="text"
-                      name="buyerFirstName"
-                      placeholder="Enter buyer's first name"
-                      value={buyerFirstName}
-                      onChange={handleChange}
-                      onBlur={handleBlur}
-                    />
-                  </div>
-                </div>
-
-                <NpvInput
-                  fullWidth
-                  label="Buyer's address"
-                  isMultiline
-                  mRow={5}
-                  type="text"
-                  name="buyerAddress"
-                  placeholder="Enter buyer's address"
-                  value={buyerAddress}
-                  onChange={handleChange}
-                  onBlur={handleBlur}
-                />
-
-                <div className="flex flex-wrap items-start gap-5">
-                  <div className="w-full lg:w-[calc(50%-10px)]">
-                    <NpvInput
-                      fullWidth
-                      label="Seller's last name (Surname)"
-                      type="text"
-                      name="sellerLastName"
-                      placeholder="Enter seller's last name"
-                      value={sellerLastName}
-                      onChange={handleChange}
-                      onBlur={handleBlur}
-                    />
-                  </div>
-                  <div className="w-full lg:w-[calc(50%-10px)]">
-                    <NpvInput
-                      fullWidth
-                      label="Seller's first name"
-                      type="text"
-                      name="sellerFirstName"
-                      placeholder="Enter seller's first name"
-                      value={sellerFirstName}
-                      onChange={handleChange}
-                      onBlur={handleBlur}
-                    />
-                  </div>
-                </div>
-
-                <NpvInput
-                  fullWidth
-                  label="Seller's address"
-                  isMultiline
-                  mRow={5}
-                  type="text"
-                  name="sellerAddress"
-                  placeholder="Enter seller's address"
-                  value={sellerAddress}
-                  onChange={handleChange}
-                  onBlur={handleBlur}
-                />
-
-                <NpvInput
-                  fullWidth
-                  label="Property address"
-                  isMultiline
-                  mRow={5}
-                  type="text"
-                  name="propertyAddress"
-                  placeholder="Enter property address"
-                  value={propertyAddress}
-                  onChange={handleChange}
-                  onBlur={handleBlur}
-                />
-
-                <h3 className="npv-section-title">Location</h3>
-                <div className="flex flex-wrap items-start gap-5">
-                  <div className="w-full lg:w-[calc(33%-10px)]">
-                    <NpvSelect
+<NpvSelect
                       fullWidth
                       label="Country"
                       type="text"
@@ -393,9 +434,7 @@ export const PropertyDetails = ({
                           value: countryItem.shortName
                         }))}
                     />
-                  </div>
-                  <div className="w-full lg:w-[calc(33%-10px)]">
-                    <NpvSelect
+<NpvSelect
                       fullWidth
                       label="State"
                       type="text"
@@ -414,9 +453,7 @@ export const PropertyDetails = ({
                           value: state
                         }))}
                     />
-                  </div>
-                  <div className="w-full lg:w-[calc(33%-10px)]">
-                    <NpvSelect
+<NpvSelect
                       fullWidth
                       label="City"
                       type="text"
@@ -435,11 +472,7 @@ export const PropertyDetails = ({
                           value: city
                         }))}
                     />
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-start gap-5">
-                  <div className="w-full lg:w-[calc(50%-10px)]">
-                    <NpvInput
+<NpvInput
                       fullWidth
                       label="LGA/ province"
                       type="text"
@@ -449,9 +482,7 @@ export const PropertyDetails = ({
                       onChange={handleChange}
                       onBlur={handleBlur}
                     />
-                  </div>
-                  <div className="w-full lg:w-[calc(50%-10px)]">
-                    <NpvInput
+<NpvInput
                       fullWidth
                       label="Closest Landmark"
                       type="text"
@@ -461,15 +492,27 @@ export const PropertyDetails = ({
                       onChange={handleChange}
                       onBlur={handleBlur}
                     />
-                  </div>
-                </div>
-
-                <h3 className="npv-section-title">Transaction</h3>
-                <div className="flex flex-wrap items-start gap-5">
-                  <div className="w-full lg:w-[calc(50%-10px)]">
-                    <div className="flex items-start gap-3">
-                      <div className="w-full lg:w-[calc(30%-10px)]">
-                        <NpvSelect
+<NpvSelect
+                      fullWidth
+                      label="Uploaded by"
+                      type="text"
+                      name="uploadedBy"
+                      placeholder="Choose option"
+                      value={uploadedBy}
+                      onChange={(e: any) => {
+                        handleChange(e);
+                      }}
+                      onBlur={handleBlur}
+                      hasObjects
+                      useValue
+                      selectableObjects={[
+                        { name: "Buyer", value: "Buyer" },
+                        { name: "Seller", value: "Seller" },
+                        { name: "Agent", value: "Agent" }
+                      ]}
+                    />
+</div>
+<div className="form-grid"><NpvSelect
                           fullWidth
                           label="Currency"
                           type="text"
@@ -481,22 +524,7 @@ export const PropertyDetails = ({
                           hasObjects
                           useValue
                           selectableObjects={sortedSelectableObjects}
-                        />
-                      </div>
-                      <div className="w-full lg:w-[calc(70%-10px)]">
-                        <div className="flex flex-col">
-                          {/* <NpvInput
-                            fullWidth
-                            label="Property Cost"
-                            type="number"
-                            name="cost"
-                            placeholder="Enter property cost"
-                            value={cost}
-                            onChange={handleChange}
-                            onBlur={handleBlur}
-                          /> */}
-
-                          <NumericFormat
+                        /><NumericFormat
                             value={cost}
                             onValueChange={(values) => {
                               const { value } = values;
@@ -516,139 +544,15 @@ export const PropertyDetails = ({
                             label="Property Cost"
                             fullWidth
                             name={"cost"}
-                          />
-                          {cost && (
-                            <p className="text-gray-500 text-[13px]">
-                              {toWords.convert(parseInt(cost) || 0)}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="w-full lg:w-[calc(50%-10px)]">
-                    <NpvDate
+                          /><NpvDate
                       fullWidth
                       label="Transaction date"
                       name="transactionDate"
                       value={dayjs(transactionDate)}
                       onChange={(e: any) => setFieldValue("transactionDate", e)}
                       onBlur={handleBlur}
-                    />
-                  </div>
-                </div>
-
-                <h3 className="npv-section-title">Submission details</h3>
-                <div className="flex flex-wrap items-start gap-5">
-                  <div className="w-full lg:w-[calc(50%-10px)]">
-                    <NpvInput
-                      fullWidth
-                      label="Submitter name"
-                      type="text"
-                      name="uploaderName"
-                      placeholder="Enter submitter's full name"
-                      value={uploaderName}
-                      onChange={handleChange}
-                      onBlur={handleBlur}
-                    />
-                  </div>
-                  <div className="w-full lg:w-[calc(50%-10px)]">
-                    <NpvInput
-                      fullWidth
-                      label="Submitter address"
-                      type="text"
-                      name="uploaderAddress"
-                      placeholder="Enter submitter's address"
-                      value={uploaderAddress}
-                      onChange={handleChange}
-                      onBlur={handleBlur}
-                    />
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-start gap-5">
-                  <div className="w-full lg:w-[calc(50%-10px)]">
-                    <NpvSelect
-                      fullWidth
-                      label="Uploaded by"
-                      type="text"
-                      name="uploadedBy"
-                      placeholder="Choose option"
-                      value={uploadedBy}
-                      onChange={(e: any) => {
-                        handleChange(e);
-                      }}
-                      onBlur={handleBlur}
-                      hasObjects
-                      useValue
-                      selectableObjects={[
-                        { name: "Buyer", value: "Buyer" },
-                        { name: "Seller", value: "Seller" },
-                        { name: "Agent", value: "Agent" }
-                      ]}
-                    />
-                  </div>
-                  <div className="w-full lg:w-[calc(50%-10px)]">
-                    <NpvInput
-                      fullWidth
-                      label="Submitter email"
-                      type="email"
-                      name="uploaderEmail"
-                      placeholder="Enter submitter email"
-                      value={uploaderEmail}
-                      onChange={handleChange}
-                      onBlur={handleBlur}
-                    />
-                  </div>
-                  <div className="w-full lg:w-[calc(50%-10px)]">
-                    <NpvInput
-                      fullWidth
-                      label="Submitter phone number"
-                      type="tel"
-                      name="uploaderPhone"
-                      placeholder="Enter submitter phone number"
-                      value={uploaderPhone}
-                      onChange={handleChange}
-                      onBlur={handleBlur}
-                    />
-                  </div>
-                  <div className="w-full lg:w-[calc(50%-10px)]">
-                    <NpvSelect
-                      fullWidth
-                      label="Relationship to parties"
-                      type="text"
-                      name="relationshipToParties"
-                      placeholder="Choose option"
-                      value={relationshipToParties}
-                      onChange={handleChange}
-                      onBlur={handleBlur}
-                      hasObjects
-                      useValue
-                      selectableObjects={[
-                        { name: "Owner", value: "Owner" },
-                        { name: "Agent", value: "Agent" },
-                        { name: "Lawyer ", value: "Lawyer" }
-                      ]}
-                    />
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-start gap-5">
-                  <div className="w-full lg:w-[calc(50%-10px)]">
-                    <NpvSelect
-                      fullWidth
-                      label="Property Type"
-                      type="text"
-                      name="propertyType"
-                      placeholder="Choose option"
-                      value={propertyType}
-                      onChange={handleChange}
-                      onBlur={handleBlur}
-                      hasObjects
-                      useValue
-                      selectableObjects={propertyTypes}
-                    />
-                  </div>
-                </div>
-
+                    /></div>
+{cost && <p className="muted">{toWords.convert(parseInt(cost) || 0)}</p>}
                 {relationshipToParties !== "Owner" && (
                   <>
                     <div
@@ -699,17 +603,17 @@ export const PropertyDetails = ({
                   </>
                 )}
 
-                <div className="flex justifyend">
+                <div className="actions end">
                   <NpvButton
                     type="submit"
-                    extraClass="!px-10 !py-3 !text-[21px] !mt-10"
+
                     loading={onCreateProperty.isPending}
                     isDisabled={
                       onCreateProperty.isPending ||
                       (relationshipToParties !== "Owner" && !checked) ||
                       (relationshipToParties !== "Owner" && !uploadedFile)
                     }>
-                    Next
+                    Continue to supporting documents
                   </NpvButton>
                 </div>
               </div>
@@ -721,6 +625,18 @@ export const PropertyDetails = ({
                 </div>
               </div> */}
             </form>
+            <aside className="npv-form-guidance" aria-label="Property submission guidance">
+              <span className="npv-guidance-mark" aria-hidden="true">&#10003;</span>
+              <h3>Prepare your submission</h3>
+              <p>Use the names and property details shown on your ownership documents so the review team can match each record.</p>
+              <ul>
+                <li>Enter complete buyer and seller details.</li>
+                <li>Use the property�s full location and transaction date.</li>
+                <li>Keep your supporting documents ready for the next step.</li>
+              </ul>
+              <div className="npv-guidance-privacy"><b>Your information is protected</b><span>Property records and documents are handled through your private vault.</span></div>
+            </aside>
+          </div>
           )}
         </Formik>
         <FileUploadDialog

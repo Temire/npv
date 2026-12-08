@@ -1,18 +1,48 @@
 spring:
+  config:
+    # Secrets arrive as ordinary Spring properties from a directory of files,
+    # one per property, written by whichever secrets provider is configured.
+    # This line is the entire integration: no client library and no provider
+    # name, so changing provider never touches this service.
+    # See infra/secrets/README.md. "optional:" keeps a developer or CI with no
+    # provider working on the values below; a materialized secret overrides them.
+    import: optional:configtree:${NPV_SECRETS_DIR:${user.home}/.npv/secrets/npv-notification-service}/
   application:
     name: npv-notification-service
 
+  datasource:
+    url: jdbc:mysql://localhost:3306/npv_notification_service?createDatabaseIfNotExist=true
+    username: ${NPV_DB_USERNAME:npv}
+    password: "${NPV_DB_PASSWORD:$npv$2024}"
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
   mail:
     host: mail.pario.ng
-    port: 465
-    username: notification@pario.ng
-    password: iremise030689$
+    port: 587
+    username: ${NPV_MAIL_USERNAME:info@pario.ng}
+    password: "${NPV_MAIL_PASSWORD:Pario1597$}"
     properties:
       mail:
         smtp:
           auth: true
+          # Port 587 is the submission port: the session starts in plaintext and
+          # is upgraded with STARTTLS. Implicit TLS (ssl.enable) applies to 465
+          # only and must stay off here, or the handshake never completes.
+          ssl:
+            enable: false
           starttls:
             enable: true
+            required: true
+          # Without these an unreachable mail host blocks the request thread
+          # until the caller's own read timeout fires.
+          connectiontimeout: 10000
+          timeout: 10000
+          writetimeout: 10000
 
 server:
   port: 8596
@@ -25,3 +55,32 @@ security:
 app:
   resourceid: notification-service
   permitted-paths: "/favicon.ico,/v3/api-docs/**,/swagger-ui/index.html,/swagger-ui.html"
+
+notification:
+  mail:
+    from: ${NPV_MAIL_USERNAME:info@pario.ng}
+  otp:
+    # Pepper for the stored HMAC of each passcode. Override per environment.
+    secret: ${NPV_OTP_SECRET:3cfa76ef14937c1c0ea519f8fc057a80fcd04a7420f8e8bcd0a7567c272e007b}
+    # ROTATION: this pepper is versioned, not replaced. See OtpProperties.
+    # Each passcode row records the pepper that hashed it, so to rotate:
+    # materialize notification.otp.secrets.v2, set active-secret-id=v2, and keep
+    # the old pepper for one time-to-live (above) so codes already emailed still
+    # verify. After that the old pepper can be dropped - unlike the JWT and
+    # certificate keys, nothing here outlives its expiry.
+    active-secret-id: ${NPV_OTP_ACTIVE_SECRET_ID:}
+    legacy-secret-id: v1
+    length: 6
+    time-to-live: 10m
+    resend-interval: 60s
+    max-attempts: 5
+    subject: "Your Nigeria Property Vault verification code"
+    body: |
+      <html>
+        <body>
+          <p>Your Nigeria Property Vault verification code is: <strong>%1$s</strong></p>
+          <p>It expires in %2$s minutes. Do not share this code with anyone.</p>
+          <p>If you did not request this code, you can safely ignore this email.</p>
+          <p>Best regards,<br>Nigeria Property Vault Team</p>
+        </body>
+      </html>

@@ -1,141 +1,34 @@
-import * as React from "react";
-import {
-  AppBar,
-  Avatar,
-  // Avatar,
-  Box,
-  CssBaseline,
-  Drawer,
-  IconButton,
-  Toolbar
-} from "@mui/material";
-import dayjs from "dayjs";
-import { BiBell } from "react-icons/bi";
-import { Outlet } from "react-router-dom";
+﻿import { Outlet, Link, useLocation, useNavigate } from "react-router-dom";
+import { useAuth, useUser } from "../../context";
+import { navRoutes } from "../../utils/navigator.data";
 import logo from "../../assets/logo-colored.png";
-
-import { Sidebar } from "./components/sidebar/sidebar";
-import { DRAWER_WIDTH } from "../../config/constants";
-// import { IoNotifications } from "react-icons/io5";
-import { FaBars } from "react-icons/fa6";
-import { useUser } from "../../context";
 
 export const Dashboardlayout = () => {
   const { user } = useUser();
-  const [mobileOpen, setMobileOpen] = React.useState(false);
-  const [isClosing, setIsClosing] = React.useState(false);
-
-  const handleDrawerClose = () => {
-    setIsClosing(true);
-    setMobileOpen(false);
-  };
-
-  const handleDrawerTransitionEnd = () => {
-    setIsClosing(false);
-  };
-
-  const handleDrawerToggle = () => {
-    if (!isClosing) {
-      setMobileOpen(!mobileOpen);
-    }
-  };
-
-  const pageHeader = (
-    <Toolbar className="!mb-10 md:!flex !hidden !px-0">
-      <div className="w-full justify-between items-center hidden md:flex">
-        <div className="flex items-center gap-2">
-          <Avatar alt={user?.fullName} className="!w-[45px] !h-[45px]" />
-          <p className="font-semibold text-npv_black text-[16px]">
-            {user?.fullName}
-          </p>
-        </div>
-        <div className="flex items-center gap-6 ">
-          <p className="text-npv_black text-[14px] font-medium">
-            {dayjs(new Date()).format("dddd, DD MMMM")}
-          </p>
-          <div className="text-npv_black">
-            <IconButton>
-              <BiBell />
-            </IconButton>
-          </div>
-        </div>
-      </div>
-    </Toolbar>
-  );
-
-  return (
-    <>
-      <div className="flex">
-        <CssBaseline />
-        <AppBar position="fixed" className="!shadow-none !border-b">
-          <Toolbar className="md:!hidden !flex !items-center !justify-between !bg-white !shadow-none">
-            <div>
-              <img src={logo} alt="Logo" className="w-[25px]" />
-            </div>
-            <div className="flex items-center gap-2">
-              <IconButton>
-                <Avatar className="!w-[32px] !h-[32px]" />
-              </IconButton>
-              <IconButton
-                color="inherit"
-                aria-label="open drawer"
-                edge="start"
-                onClick={handleDrawerToggle}
-                sx={{ display: { sm: "none" } }}>
-                <FaBars className="text-npv_purple text-[24px]" />
-              </IconButton>
-            </div>
-          </Toolbar>
-        </AppBar>
-        <div className="sidenav npv-sidebar">
-          <Box
-            component="nav"
-            sx={{ width: { sm: DRAWER_WIDTH }, flexShrink: { sm: 0 } }}
-            aria-label="Side menu">
-            <Drawer
-              variant="temporary"
-              open={mobileOpen}
-              onTransitionEnd={handleDrawerTransitionEnd}
-              onClose={handleDrawerClose}
-              ModalProps={{
-                keepMounted: true // Better open performance on mobile.
-              }}
-              sx={{
-                display: { xs: "block", sm: "none" },
-                "& .MuiDrawer-paper": {
-                  boxSizing: "border-box",
-                  width: DRAWER_WIDTH
-                }
-              }}>
-              <Sidebar closeSidebar={handleDrawerClose} />
-            </Drawer>
-            <Drawer
-              variant="permanent"
-              sx={{
-                display: { xs: "none", sm: "block" },
-                "& .MuiDrawer-paper": {
-                  boxSizing: "border-box",
-                  width: DRAWER_WIDTH
-                }
-              }}
-              open>
-              <Sidebar closeSidebar={handleDrawerClose} />
-            </Drawer>
-          </Box>
-        </div>
-        <Box
-          component="main"
-          sx={{
-            flexGrow: 1,
-            width: { sm: `calc(100% - ${DRAWER_WIDTH}px)` }
-          }}>
-          <div className="npv-workspace-content">
-            {pageHeader}
-            <Toolbar className="md:!hidden" />
-            <Outlet />
-          </div>
-        </Box>
-      </div>
-    </>
-  );
+  const { logout } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const complete = user?.registrationStatus === "COMPLETED";
+  const personal = user?.registrationStatus === "STEP_1";
+  const setupPath = personal ? "/auth/register/user-details" : "/auth/register/complete";
+  const icons = ["▦", "▤", "⌕", "⚙", "?", "↗"];
+  const initials = user?.fullName?.split(/\s+/).slice(0, 2).map(name => name[0]).join("") || "";
+  const hour = new Date().getHours();
+  return <div className="npv-template app-shell">
+    <aside className="sidebar">
+      <Link className="brand" to="/dashboard"><img src={logo} alt="My Property Vault" /><span>My Property Vault</span></Link>
+      <nav className="main-nav" aria-label="Main navigation">
+        {navRoutes.map((item, index) => item.name === "Logout"
+          ? <button key={item.name} className="nav-item" onClick={() => { logout(); navigate("/login"); }}><span className="nav-icon">{icons[index]}</span><span>{item.name}</span></button>
+          : <Link key={item.path} className={`nav-item${location.pathname === item.path || location.pathname.startsWith(item.path + "/") ? " active" : ""}`} aria-current={location.pathname === item.path || location.pathname.startsWith(item.path + "/") ? "page" : undefined} to={item.path}><span className="nav-icon">{icons[index]}</span><span>{item.name}</span></Link>)}
+      </nav>
+      {!complete && <div className="profile-progress"><div className="progress-ring">{personal ? "33" : "67"}%</div><div><strong>Profile setup</strong><small>{personal ? "Add your personal details" : "Add your address details"}</small><Link to={setupPath}>Continue setup</Link></div></div>}
+      <div className={`sidebar-foot${complete ? " completed" : ""}`}>Secure property records, in one place.</div>
+    </aside>
+    <main className="workspace">
+      <header className="topbar"><div className="mobile-brand">My Property Vault</div><div className="welcome"><div className="avatar">{initials}</div><strong>Good {hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, {user?.fullName?.split(" ")[0]}</strong></div><div className="top-actions"><span className="date">{new Date().toLocaleDateString("en-GB", {weekday:"long", day:"numeric", month:"long"})}</span><Link className="icon-btn" aria-label="Notifications" to="/settings" state={{view:"Notifications"}}>♧</Link></div></header>
+      <Outlet />
+      <footer className="footer">© My Property Vault · Your property records, organised.</footer>
+    </main>
+  </div>;
 };

@@ -13,4 +13,10 @@ public class LoginRequest {
     String username;
     @NotBlank(message = "Password is required!")
     String password;
+    /**
+     * The caller asked to stay signed in on this device. Absent means no: the
+     * session then ends on inactivity, at its absolute limit, and when the
+     * browser closes.
+     */
+    boolean rememberMe;
 }

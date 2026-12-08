@@ -1,7 +1,8 @@
 import * as React from "react";
 import { InputBox } from "./date.styles";
 import { useField } from "formik";
-import { DatePicker } from "@mui/x-date-pickers";
+import { DatePicker, DatePickerProps } from "@mui/x-date-pickers";
+import { Dayjs } from "dayjs";
 import { FormHelperText } from "@mui/material";
 import { BsCalendar2Date } from "react-icons/bs";
 
@@ -13,9 +14,9 @@ interface CustomInputProps {
   isLabelAtTop?: boolean;
   fullWidth?: boolean;
   variant?: string;
-  onChange: any;
-  value: any;
-  onBlur: any;
+  onChange: DatePickerProps<Dayjs>["onChange"];
+  value: Dayjs | null;
+  onBlur: React.FocusEventHandler<HTMLInputElement>;
   disabled?: boolean;
 }
 
@@ -26,6 +27,8 @@ export const NpvDate: React.FC<CustomInputProps> = ({
   isLabelAtTop = true,
   ...props
 }) => {
+  // Preserve the legacy behavior of consuming this prop without forwarding it.
+  void variant;
   const [field, meta] = useField(name);
 
   return (

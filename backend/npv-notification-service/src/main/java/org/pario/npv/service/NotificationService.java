@@ -25,7 +25,7 @@ public class NotificationService {
 
         if (emailRequested) {
             validateEmailRequest(request);
-            emailService.sendEmail(
+            emailService.send(
                     request.getRecipientEmail(),
                     request.getEmailSubject(),
                     request.getEmailMessage()

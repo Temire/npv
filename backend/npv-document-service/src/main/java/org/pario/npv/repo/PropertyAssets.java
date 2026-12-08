@@ -7,6 +7,7 @@ package org.pario.npv.repo;
 import org.pario.npv.model.PropertyAsset;
 import org.pario.npv.model.enums.ApprovalStatus;
 import org.pario.npv.model.enums.PropertyTitle;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -19,7 +20,7 @@ import jakarta.persistence.LockModeType;
 import java.util.Optional;
 
 @Repository
-public interface PropertyAssets extends JpaRepository<PropertyAsset, Long> {
+public interface PropertyAssets extends JpaRepository<PropertyAsset, Long>, JpaSpecificationExecutor<PropertyAsset> {
     // Custom query methods can be added if needed
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -73,12 +74,14 @@ public interface PropertyAssets extends JpaRepository<PropertyAsset, Long> {
             "(:city IS NULL OR LOWER(p.city) LIKE LOWER(CONCAT('%', :city, '%'))) AND " +
             "(:state IS NULL OR LOWER(p.state) LIKE LOWER(CONCAT('%', :state, '%'))) AND " +
             "(:country IS NULL OR LOWER(p.country) LIKE LOWER(CONCAT('%', :country, '%'))) AND " +
-            "(:title IS NULL OR LOWER(p.title) LIKE LOWER(CONCAT('%', :title, '%')))")
+            "(:title IS NULL OR LOWER(p.title) LIKE LOWER(CONCAT('%', :title, '%'))) AND " +
+            "(:propertyTitle IS NULL OR p.propertyTitle = :propertyTitle)")
     Page<PropertyAsset> searchMinimalProperties(@Param("approvalStatus") ApprovalStatus approvalStatus,
                                                 @Param("lgaOrProvince") String lgaOrProvince,
                                                 @Param("city") String city,
                                                 @Param("state") String state,
                                                 @Param("country") String country,
                                                 @Param("title") String title,
+                                                @Param("propertyTitle") PropertyTitle propertyTitle,
                                                 Pageable pageable);
 }

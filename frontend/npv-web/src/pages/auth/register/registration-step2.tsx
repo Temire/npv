@@ -70,13 +70,12 @@ const PersonalDetails = () => {
     if (isLoggedIn && user?.registrationStatus == "COMPLETED") {
       navigate(DASHBOARD_URL);
     }
-  }, [isLoggedIn]);
+  }, [isLoggedIn, navigate, user?.registrationStatus]);
 
   const onUserIdInfoRegistration = useMutation({
     mutationKey: ["userIdInfo"],
     mutationFn: userRegistrationStep2,
     onSuccess(data) {
-      console.log(data);
       toast.success("Identity documents added successfully!");
       setUser({ ...user, registrationStatus: data?.nextStep });
 
@@ -85,7 +84,6 @@ const PersonalDetails = () => {
     },
     onError(error: any) {
       toast.error(error?.response?.data?.responseMessage);
-      console.log(error);
     }
   });
 
@@ -99,13 +97,11 @@ const PersonalDetails = () => {
       }),
 
     onSuccess(data) {
-      console.log(data);
       setOpenImageDialog(false);
       setUploadedFile(data);
     },
 
-    onError(error) {
-      console.log(error);
+    onError() {
       toast.error(
         "An error occurred while uploading your file, please try again."
       );
@@ -124,7 +120,6 @@ const PersonalDetails = () => {
 
     if (selectedFile) {
       fileData.append("file", selectedFile);
-      console.log(selectedFile);
 
       onUploadId.mutate(fileData);
     }
@@ -176,7 +171,7 @@ const PersonalDetails = () => {
   // };
 
   return (
-    <section className="w-full flex items-center justify-center text-center">
+    <section className="auth-form-page">
       <div className="w-full max-w-[512px]">
         <Formik
           initialValues={initialValues}
@@ -193,6 +188,7 @@ const PersonalDetails = () => {
           }) => {
             return (
               <form onSubmit={handleSubmit}>
+                <p className="registration-eyebrow">Registration</p>
                 <h2 className="font-semibold text-[#313131] text-[24px] lg:text-[40px] mb-4">
                   Personal Details
                 </h2>
@@ -200,6 +196,10 @@ const PersonalDetails = () => {
                   Let’s get you all set up so you can access your personal
                   account.
                 </p>
+                <ol className="registration-steps" aria-label="Registration progress">
+                  <li aria-current="step">1 Identity details</li>
+                  <li>2 Address details</li>
+                </ol>
                 <div className="my-7 flex item-center justify-center">
                   {image && imagePreview ? (
                     <>

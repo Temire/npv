@@ -14,6 +14,7 @@ import { FaChevronDown } from "react-icons/fa6";
 
 interface SelectItemsProps {
   name: string;
+  value?: string | number;
 }
 
 interface NpvSelectProps extends BaseSelectProps {
@@ -21,11 +22,11 @@ interface NpvSelectProps extends BaseSelectProps {
   selectItems?: string[];
   helperText?: string | false;
   selectInputProps?: SelectInputProps;
-  selectableObjects?: SelectItemsProps[] | any[];
+  selectableObjects?: SelectItemsProps[];
   useValue?: boolean;
   isLabelAtTop?: boolean;
-  icon?: any;
-  onChange: any;
+  icon?: React.ReactNode;
+  onChange: BaseSelectProps["onChange"];
 }
 
 export const NpvSelect: React.FC<NpvSelectProps> = ({
@@ -40,6 +41,9 @@ export const NpvSelect: React.FC<NpvSelectProps> = ({
   onChange,
   ...props
 }) => {
+  // Keep legacy props from being forwarded to MUI.
+  void helperText;
+  void icon;
   const [field, meta] = useField(name as string);
 
   return (

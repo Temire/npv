@@ -1,4 +1,4 @@
-import { Stepper, Step, StepLabel } from "@mui/material";
+import { PageTitle } from "../../../../components";
 import React from "react";
 import {
   PropertyDetails,
@@ -99,50 +99,10 @@ const CreateAsset = () => {
 
   return (
     <section className="npv-submission">
-      {activeStep < steps.length && (
-        <header className="npv-submission-head">
-          <div>
-            <h1>Add a property</h1>
-            <p>
-              Share the property details and supporting evidence for
-              verification. Your entries stay available as you move through the
-              steps.
-            </p>
-          </div>
-          <span className="text-sm font-semibold text-[#720b73]">
-            Step {Math.min(activeStep + 1, steps.length)} of {steps.length}
-          </span>
-        </header>
-      )}
-      {activeStep < steps.length && (
-        <div className="npv-panel npv-submission-stepper">
-          <Stepper
-            activeStep={activeStep}
-            alternativeLabel
-            sx={{
-              "& .MuiStepLabel-label": {
-                color: "#6f6a75",
-                fontWeight: 600,
-                fontSize: { xs: "0.7rem", sm: "0.85rem" }
-              },
-              "& .MuiStepLabel-label.Mui-active, & .MuiStepLabel-label.Mui-completed": {
-                color: "#520753"
-              },
-              "& .MuiStepIcon-root.Mui-active, & .MuiStepIcon-root.Mui-completed": {
-                color: "#720b73"
-              },
-              "& .MuiStepConnector-line": { borderColor: "#e8e4eb" }
-            }}>
-            {steps.map((label) => (
-              <Step key={label}>
-                <StepLabel>{label}</StepLabel>
-              </Step>
-            ))}
-          </Stepper>
-        </div>
-      )}
 
-      <section className="npv-panel npv-submission-content">
+      {activeStep < steps.length && <><PageTitle title="Add a property" subtitle="Share the property details and supporting evidence for verification." /><div className="wizard">{steps.map((label,index) => <React.Fragment key={label}>{index > 0 && <i />}<span className={index <= activeStep ? "active" : ""} aria-current={index === activeStep ? "step" : undefined}>{index + 1} <b>{label}</b></span></React.Fragment>)}</div></>}
+      {activeStep === steps.length && <PageTitle title="Property submitted" subtitle="Your property submission has been received." />}
+      <section className={activeStep === steps.length ? "npv-submission-complete" : "npv-panel npv-submission-content"}>
         {activeStep === 0 && (
           <>
             <PropertyDetails

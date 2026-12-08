@@ -1,3 +1,4 @@
+import { StoredImage } from "../../../../../components/stored-image";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import * as React from "react";
 import { Button } from "@mui/material";
@@ -91,77 +92,43 @@ export const UploadPhoto = ({
   return (
     <div>
       <div>
-        <div className="mb-10">
-          <h2 className="mb-3 text-black text-[25px] font-semibold">
-            Upload your property photos
-          </h2>
-          <p className="text-[#707070] text-[15px]">
-            Add a clear main photo to help reviewers identify the property. Two additional views are optional.
-          </p>
+        <div className="panel-head"><h2>Property photos</h2></div>
+        <div className="dropzone"
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={(event) => {
+            event.preventDefault();
+            const file = event.dataTransfer.files[0];
+            if (file && /\.(png|jpe?g|webp)$/i.test(file.name)) {
+              setImageUploadType("mainPropertyImageUrl");
+              setSelectedFile(file);
+            }
+          }}>
+          <span aria-hidden="true">&#8679;</span>
+          <h3>Drag and drop property photos</h3>
+          <p>or choose files from your device</p>
+          <small>Upload clear images that help identify the property.</small>
+          <div className="mt-5"><NpvButton variant="SecondaryOutline" click={() => setImageUploadType("mainPropertyImageUrl")}>
+            {propertyData.mainPropertyImageUrl ? "Replace main photo" : "Choose photos"}
+          </NpvButton></div>
         </div>
-
-        <div className="flex flex-wrap items-stretch gap-6">
-          <div className="w-full lg:w-[calc(50%-12px)]">
-            <p className="mb-2 text-sm font-semibold text-gray-800">
-              Main property photo <span className="text-red-600">(required)</span>
-            </p>
-            <div className="relative h-[400px] w-full rounded-[8px] border border-dashed border-gray-300 bg-gray-50">
-              {propertyData?.mainPropertyImageUrl ? (
-                <>
-                  <img src={formatImageUrl(propertyData.mainPropertyImageUrl)} alt="Main property photo preview" className="h-full w-full rounded-[8px] object-cover" />
-                  <Button variant="contained" className="!absolute !bottom-3 !right-3 !bg-white !text-gray-900 !normal-case !shadow" onClick={() => setImageUploadType("mainPropertyImageUrl")}>Replace photo</Button>
-                </>
-              ) : (
-                <div className="flex h-full items-center justify-center">
-                  <Button variant="text" className="!text-gray-500 !font-semibold !normal-case" onClick={() => setImageUploadType("mainPropertyImageUrl")}>Add main property photo</Button>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="flex w-full flex-col gap-5 lg:w-[calc(50%-12px)]">
-            <div className="flex min-h-[172px] flex-1 flex-col">
-              <p className="mb-2 text-sm font-semibold text-gray-800">Additional photo 1 <span className="font-normal text-gray-500">(optional)</span></p>
-              <div className="relative min-h-[145px] flex-1 rounded-[8px] border border-dashed border-gray-300 bg-gray-50">
-                {propertyData?.propertyImageUrl1 ? (
-                  <>
-                    <img src={formatImageUrl(propertyData.propertyImageUrl1)} alt="Additional property photo 1 preview" className="h-full w-full rounded-[8px] object-cover" />
-                    <Button variant="contained" className="!absolute !bottom-3 !right-3 !bg-white !text-gray-900 !normal-case !shadow" onClick={() => setImageUploadType("propertyImageUrl1")}>Replace photo</Button>
-                  </>
-                ) : (
-                  <div className="flex h-full items-center justify-center">
-                    <Button variant="text" className="!text-gray-500 !font-semibold !normal-case" onClick={() => setImageUploadType("propertyImageUrl1")}>Add another photo</Button>
-                  </div>
-                )}
+        <div className="upload-list">
+          {([
+            ["mainPropertyImageUrl", "Main property photo", "Required"],
+            ["propertyImageUrl1", "Additional photo 1", "Optional"],
+            ["propertyImageUrl2", "Additional photo 2", "Optional"]
+          ] as const).map(([key, label, requirement]) => (
+            <div className="upload-row" key={key}>
+              <div className="flex items-center gap-3 min-w-0">
+                {propertyData[key] && <StoredImage src={formatImageUrl(propertyData[key])} alt={label + " preview"} className="w-14 h-14 rounded-lg object-cover" />}
+                <div><strong>{label}</strong><small>{requirement}</small></div>
               </div>
+              <button type="button" className="upload-btn" onClick={() => setImageUploadType(key)}>{propertyData[key] ? "Replace" : "Upload"}</button>
             </div>
-            <div className="flex min-h-[172px] flex-1 flex-col">
-              <p className="mb-2 text-sm font-semibold text-gray-800">Additional photo 2 <span className="font-normal text-gray-500">(optional)</span></p>
-              <div className="relative min-h-[145px] flex-1 rounded-[8px] border border-dashed border-gray-300 bg-gray-50">
-                {propertyData?.propertyImageUrl2 ? (
-                  <>
-                    <img src={formatImageUrl(propertyData.propertyImageUrl2)} alt="Additional property photo 2 preview" className="h-full w-full rounded-[8px] object-cover" />
-                    <Button variant="contained" className="!absolute !bottom-3 !right-3 !bg-white !text-gray-900 !normal-case !shadow" onClick={() => setImageUploadType("propertyImageUrl2")}>Replace photo</Button>
-                  </>
-                ) : (
-                  <div className="flex h-full items-center justify-center">
-                    <Button variant="text" className="!text-gray-500 !font-semibold !normal-case" onClick={() => setImageUploadType("propertyImageUrl2")}>Add another photo</Button>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
+          ))}
         </div>
-
-        <div>
-          <NpvButton variant="SecondaryOutline" extraClass="!px-8" click={handleBack}>Back to documents</NpvButton>
-          <NpvButton
-            extraClass="!px-10 !py-3 !mt-10"
-            isDisabled={!propertyData.mainPropertyImageUrl || isLoading}
-            click={handleCreateProperty}
-            loading={isLoading}>
-            Create property
-          </NpvButton>
+        <div className="actions between flex-wrap">
+          <NpvButton variant="SecondaryOutline" click={handleBack}>&larr; Back</NpvButton>
+          <NpvButton isDisabled={!propertyData.mainPropertyImageUrl || isLoading} click={handleCreateProperty} loading={isLoading}>Submit property</NpvButton>
         </div>
       </div>
 

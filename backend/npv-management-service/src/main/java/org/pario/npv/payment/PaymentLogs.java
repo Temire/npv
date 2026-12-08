@@ -13,5 +13,6 @@ import java.util.UUID;
 public interface PaymentLogs extends CrudRepository<PaymentLog, Long> {
     Optional<PaymentLog> findByPaymentRef(String requestRef);
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     Optional<PaymentLog> findByTransactionRef(UUID transactionRef);
 }

@@ -35,6 +35,37 @@ class PropertyApprovalIdempotencyTest {
     @Mock private UserServiceClient userServiceClient;
     @Mock private NotificationService notificationService;
 
+    @Mock private org.pario.npv.repo.PropertyReviewEvents propertyReviewEvents;
+
+    // Real rather than mocked: which stamp key a new certificate records is behaviour,
+    // and a mock would quietly record null. Defaults to the legacy id, v1.
+    @org.mockito.Spy private CertificateStampKeys stampKeys = new CertificateStampKeys();
+
+    @Test
+    void approvalForwardsReviewerTokenAndPersistsDecision() {
+        PropertyAsset asset = new PropertyAsset();
+        asset.setId(42L);
+        asset.setUserId(7L);
+        asset.setApprovalStatus(ApprovalStatus.PENDING);
+        asset.setPropertyAddress("Test address");
+        when(propertyAssets.findForUpdateById(42L)).thenReturn(Optional.of(asset));
+        when(userServiceClient.getUser(7L, "Bearer reviewer")).thenReturn(
+                org.pario.npv.client.user.User.builder().id(7L).email("owner@example.com").build());
+        var response = propertyService.approvePropertyAsset(
+                new ApprovalRequest(ApprovalStatus.APPROVED, 42L, null, null), "Bearer reviewer");
+        assertTrue(response.getStatusCode().is2xxSuccessful());
+        org.junit.jupiter.api.Assertions.assertEquals(ApprovalStatus.APPROVED, asset.getApprovalStatus());
+        verify(userServiceClient).getUser(7L, "Bearer reviewer");
+        var issued = org.mockito.ArgumentCaptor.forClass(Certificate.class);
+        verify(certificates).saveAndFlush(issued.capture());
+        // The stamp key id must be recorded at issue time. Without it, replacing the key
+        // for new certificates would invalidate the stamp on this one, and it may already
+        // have been printed and handed over by then.
+        org.junit.jupiter.api.Assertions.assertEquals("v1", issued.getValue().getStampKeyId());
+        verify(propertyAssets).saveAndFlush(asset);
+        verify(propertyReviewEvents).save(org.mockito.ArgumentMatchers.any());
+        verify(notificationService).notifyUser(ApprovalStatus.APPROVED, "Test address", "owner@example.com", "");
+    }
     @InjectMocks private PropertyService propertyService;
 
     @Test
@@ -47,13 +78,13 @@ class PropertyApprovalIdempotencyTest {
         when(certificates.findByPropertyId(propertyId)).thenReturn(Optional.of(new Certificate()));
 
         var response = propertyService.approvePropertyAsset(
-                new ApprovalRequest(ApprovalStatus.APPROVED, propertyId, null, null));
+                new ApprovalRequest(ApprovalStatus.APPROVED, propertyId, null, null), "Bearer reviewer");
 
         assertTrue(response.getStatusCode().is2xxSuccessful());
         verify(propertyAssets).findForUpdateById(propertyId);
         verify(certificates, never()).saveAndFlush(org.mockito.ArgumentMatchers.any());
         verify(propertyAssets, never()).saveAndFlush(org.mockito.ArgumentMatchers.any());
-        verify(userServiceClient, never()).getUser(org.mockito.ArgumentMatchers.anyLong());
+        verify(userServiceClient, never()).getUser(org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyString());
         verify(notificationService, never()).notifyUser(
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());

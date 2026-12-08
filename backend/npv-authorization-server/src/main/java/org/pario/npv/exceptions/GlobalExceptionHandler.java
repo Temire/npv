@@ -15,6 +15,21 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ProblemDetail handleSecurityException(Exception exception) {
+        if (exception instanceof org.springframework.web.server.ResponseStatusException response) {
+            return ProblemDetail.forStatusAndDetail(response.getStatusCode(), response.getReason());
+        }
+        if (exception instanceof SessionEndedException ended) {
+            // A finished session is an expected outcome of the timeout policy, not a
+            // fault: it must read as "authenticate again", so 401 and not 403, and it
+            // is logged as one line rather than a stack trace because every signed-in
+            // browser produces one eventually.
+            ProblemDetail sessionDetail = ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(401), ended.getMessage());
+            sessionDetail.setProperty("description", "The session has ended and cannot be renewed");
+            sessionDetail.setProperty("reason", ended.getReason().name());
+
+            return sessionDetail;
+        }
+
         ProblemDetail errorDetail = null;
 
         // TODO send this stack trace to an observability tool

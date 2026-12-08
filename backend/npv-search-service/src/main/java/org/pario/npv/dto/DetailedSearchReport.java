@@ -16,8 +16,12 @@ import java.util.List;
 @Builder
 @Jacksonized
 public class DetailedSearchReport {
+    /** The paid search this report describes. */
+    String searchId;
     String paymentReference;
     String keyword;
+    /** The certificate of submission number the search was filtered to, when one was given. */
+    String certificateNumber;
     Instant issuedAt;
     List<PropertyDetails> results;
 
@@ -27,6 +31,8 @@ public class DetailedSearchReport {
     public static class PropertyDetails {
         long id;
         String title;
+        /** The certificate of submission number the approved submission was issued. */
+        String certificateNo;
         String buyerFirstName;
         String buyerLastName;
         String buyerAddress;

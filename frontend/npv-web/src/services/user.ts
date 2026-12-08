@@ -1,10 +1,11 @@
+import { User } from "../types";
 import { getAxiosInstance } from "./instance";
 
 const serviceName = "user";
 // const port = "8592";
 const baseUrl = import.meta.env.VITE_API_BASE_URL ?? "https://npv-api.pario.ng/api/v1/";
 
-export const userLogin = async (data: any) => {
+export const userLogin = async (data: { username?: string; password?: string; rememberMe?: boolean }) => {
   const axiosInstance = getAxiosInstance(baseUrl);
 
   const response = await axiosInstance({
@@ -16,7 +17,7 @@ export const userLogin = async (data: any) => {
   return response.data;
 };
 
-export const userRegistrationStep1 = async (data: any) => {
+export const userRegistrationStep1 = async (data: { firstName?: string; lastName?: string; middleName?: string; email?: string; gender?: string; dialCode?: string; phone?: string; password?: string; confirmPassword?: string }) => {
   const axiosInstance = getAxiosInstance(baseUrl);
 
   const response = await axiosInstance({
@@ -28,7 +29,7 @@ export const userRegistrationStep1 = async (data: any) => {
   return response.data;
 };
 
-export const userRegistrationStep2 = async (data: any) => {
+export const userRegistrationStep2 = async (data: { userId?: number; idType?: string; idNumber?: string; fileUrl?: string }) => {
   const axiosInstance = getAxiosInstance(baseUrl);
 
   const response = await axiosInstance({
@@ -40,7 +41,7 @@ export const userRegistrationStep2 = async (data: any) => {
   return response.data;
 };
 
-export const userRegistrationComplete = async (data: any) => {
+export const userRegistrationComplete = async (data: { userId?: number; addressLine1?: string; addressLine2?: string; city?: string; state?: string; country?: string; postalCode?: string }) => {
   const axiosInstance = getAxiosInstance(baseUrl);
 
   const response = await axiosInstance({
@@ -53,7 +54,7 @@ export const userRegistrationComplete = async (data: any) => {
 };
 
 // Get User
-export const getUserByEmail = async (data: any) => {
+export const getUserByEmail = async (data: { userEmail?: string }) => {
   const axiosInstance = getAxiosInstance(baseUrl);
 
   const response = await axiosInstance({
@@ -64,7 +65,7 @@ export const getUserByEmail = async (data: any) => {
   return response.data;
 };
 
-export const getUserById = async (data: any) => {
+export const getUserById = async (data: { userId?: number }) => {
   const axiosInstance = getAxiosInstance(baseUrl);
 
   const response = await axiosInstance({
@@ -75,7 +76,7 @@ export const getUserById = async (data: any) => {
   return response.data;
 };
 
-export const updateUserDetails = async (data: any) => {
+export const updateUserDetails = async (data: User & { userId?: number }) => {
   const axiosInstance = getAxiosInstance(baseUrl);
 
   const response = await axiosInstance({
@@ -85,4 +86,8 @@ export const updateUserDetails = async (data: any) => {
   });
 
   return response.data;
+};
+
+export const changeOwnPassword = async (data: { currentPassword: string; newPassword: string }) => {
+  await getAxiosInstance(baseUrl).put("user/password", data);
 };

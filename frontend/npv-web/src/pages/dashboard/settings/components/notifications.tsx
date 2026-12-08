@@ -1,111 +1,28 @@
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Switch } from "@mui/material";
-
+import { getPreferences, savePreferences, Preferences } from "../../../../services/account-settings";
+import { useAuth } from "../../../../context/auth-context";
+const options: [keyof Preferences, string, string][] = [
+ ["news", "News and updates", "News about property and updates."],
+ ["research", "User research", "Participate in product research."],
+ ["reminders", "Reminders", "Updates you might have missed."],
+ ["propertyClicks", "Clicks on posted property", "Activity on your posted property."],
+ ["activities", "More activities about you", "Reactions to your posted property."]
+];
 export const Notifications = () => {
-  return (
-    <section className="w-full max-w[811px]">
-      <div className="flex flex-wrap items-start justify-between gap-10 pb-10 border-b">
-        <div className="flex-1">
-          <div className="max-w[227px]">
-            <p className="font-medium text-[15px] text-black mb-4">
-              Email Notifications
-            </p>
-            <p className="font-normal text-[11px] text-black/80 font-inter">
-              Get emails to find out what’s going on when you’re not online. You
-              can turn these off.{" "}
-            </p>
-          </div>
-        </div>
-        <div className="flex-1 flex flex-col gap-5">
-          <div className="flex items-start gap-3">
-            <Switch />
-            <div>
-              <p className="font-medium text-[15px] text-black mb-1">
-                News and updates
-              </p>
-              <p className="font-normal text-[11px] text-black/80 font-inter">
-                News about property and updates.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3">
-            <Switch />
-            <div>
-              <p className="font-medium text-[15px] text-black mb-1">
-                User research{" "}
-              </p>
-              <p className="font-normal text-[11px] text-black/80 font-inter">
-                Get involved in our better testing program or participate in our
-                paid product user research.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3">
-            <Switch />
-            <div>
-              <p className="font-medium text-[15px] text-black mb-1">
-                Reminders{" "}
-              </p>
-              <p className="font-normal text-[11px] text-black/80 font-inter">
-                These are notification to remind you of update you might have
-                missed.
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div className="flex flex-wrap items-start justify-between gap-10 py-10">
-        <div className="flex-1">
-          <div className="max-w[227px]">
-            <p className="font-medium text-[15px] text-black mb-4">
-              Push Notifications
-            </p>
-            <p className="font-normal text-[11px] text-black/80 font-inter">
-              Get in-app to find out what’s going on when you’re online.s
-            </p>
-          </div>
-        </div>
-        <div className="flex-1 flex flex-col gap-5">
-          <div className="flex items-start gap-3">
-            <Switch />
-            <div>
-              <p className="font-medium text-[15px] text-black mb-1">
-                Clicks on posted property{" "}
-              </p>
-              <p className="font-normal text-[11px] text-black/80 font-inter">
-                News about visitation to your posted property.{" "}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3">
-            <Switch />
-            <div>
-              <p className="font-medium text-[15px] text-black mb-1">
-                More activities about you{" "}
-              </p>
-              <p className="font-normal text-[11px] text-black/80 font-inter">
-                These are notification base on reaction from vault searcher on
-                you posted property
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3">
-            <Switch />
-            <div>
-              <p className="font-medium text-[15px] text-black mb-1">
-                Reminders{" "}
-              </p>
-              <p className="font-normal text-[11px] text-black/80 font-inter">
-                These are notification to remind you of update you might have
-                missed.
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
+ const { userEmail } = useAuth();
+ const key = ["notificationPreferences", userEmail];
+ const cache = useQueryClient();
+ const [status, setStatus] = useState("");
+ const query = useQuery({ queryKey: key, queryFn: getPreferences });
+ const mutation = useMutation({ mutationFn: savePreferences,
+  onSuccess: data => { cache.setQueryData(key, data); setStatus("Notification preferences saved."); },
+  onError: () => setStatus("Could not save your preferences. Please try again.") });
+ return <section className="panel"><div className="panel-head"><h2>Notification preferences</h2></div>
+ {query.isLoading && <p role="status">Loading preferences?</p>}
+ {query.isError && <p role="alert">Could not load preferences. <button className="btn" onClick={() => query.refetch()}>Retry</button></p>}
+ {query.data && options.map(([key, title, description]) => <div className="preference" key={key}><div><b>{title}</b><small>{description}</small></div>
+ <Switch checked={query.data[key]} disabled={mutation.isPending} inputProps={{ "aria-label": title }} onChange={(_, checked) => { setStatus(""); mutation.mutate({ ...query.data!, [key]: checked }); }} /></div>)}
+ {status && <p role="status">{status}</p>}</section>;
 };

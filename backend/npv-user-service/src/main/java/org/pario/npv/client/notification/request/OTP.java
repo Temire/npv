@@ -13,4 +13,6 @@ import lombok.Value;
 public class OTP {
     String email;
     String otp;
+    /** Scopes the passcode in the notification service, e.g. PASSWORD_RESET. */
+    String purpose;
 }

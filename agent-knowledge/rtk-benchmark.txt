@@ -1,0 +1,14 @@
+📊 RTK Token Savings
+════════════════════════════════════════
+
+Total commands:    1
+Input tokens:      956
+Output tokens:     98
+Tokens saved:      858 (89.7%)
+Total exec time:   148ms (avg 148ms)
+
+By Command:
+────────────────────────────────────────
+Command               Count      Saved     Avg%     Time
+rtk git status            1        858    89.7%    148ms
+

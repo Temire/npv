@@ -74,7 +74,7 @@ export const SignUp = () => {
     if (isLoggedIn) {
       navigate(DASHBOARD_URL);
     }
-  }, [isLoggedIn]);
+  }, [isLoggedIn, navigate]);
 
   const onRegisterUserStep1 = useMutation({
     mutationKey: ["userRegistrationStep1"],
@@ -87,8 +87,6 @@ export const SignUp = () => {
        * -> Check the response for the next registration step and redirect accordingly
        */
 
-      console.log(data);
-
       toast.success("Registration Successful; You can now login.");
 
       localStorage.setItem("S1_d", data);
@@ -96,7 +94,6 @@ export const SignUp = () => {
       navigate(LOGIN_PAGE_URL);
     },
     onError(error: any) {
-      console.log(error);
       toast.error(error?.response?.data?.responseMessage);
     }
   });
@@ -115,7 +112,7 @@ export const SignUp = () => {
 
   return (
     <>
-      <section className="">
+      <section className="auth-form-page">
         <div className="h-full max-w-[600px] mx-auto">
           <div className="">
             <Formik
@@ -127,10 +124,6 @@ export const SignUp = () => {
                 ).replace("+", "");
 
                 fullPhoneNumber.replace("+", "");
-
-                console.log(fullPhoneNumber);
-
-                console.log(values);
 
                 const payload = { ...values, phone: fullPhoneNumber };
                 handleRegisterUser(payload);

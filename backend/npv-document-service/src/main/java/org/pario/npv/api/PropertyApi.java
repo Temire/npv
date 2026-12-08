@@ -8,6 +8,8 @@ import org.pario.npv.api.request.PropertyRequest;
 import org.pario.npv.api.request.VerificationRequest;
 import org.pario.npv.api.response.DocumentResponse;
 import org.pario.npv.api.response.PropertyAssetResponse;
+import org.pario.npv.api.response.PropertyListResponse;
+import org.pario.npv.api.response.PropertySubmissionResponse;
 import org.pario.npv.api.response.PropertyMinimalResponse;
 import org.pario.npv.api.response.PropertyVerificationResponse;
 import org.pario.npv.exception.ItemNotFoundException;
@@ -42,12 +44,13 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class PropertyApi {
 
-    
+
     private final PropertyService propertyService;
     private final Documents documents;
     private final UserServiceClient userServiceClient;
     private final PropertyAssets propertyAssets;
     private final Certificates certificates;
+    private final org.pario.npv.service.CertificateContentService certificateContentService;
 
 
     @GetMapping("/approved")
@@ -57,13 +60,14 @@ public class PropertyApi {
 
     @GetMapping("")
     @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
-    public ResponseEntity<Page<PropertyAssetResponse>> getAllPropertyAssets(@RequestParam(defaultValue = "0") int pageNumber, @RequestParam(defaultValue = "20") int pageSize) {
-        return propertyService.getAllPropertyAssets(pageNumber, pageSize );
+    public ResponseEntity<Page<PropertyListResponse>> getAllPropertyAssets(@RequestParam(defaultValue = "0") int pageNumber, @RequestParam(defaultValue = "20") int pageSize,
+            @RequestParam(required = false) String query, @RequestParam(required = false) ApprovalStatus status) {
+        return propertyService.getAllPropertyAssets(pageNumber, pageSize, query, status);
     }
 
     @GetMapping("/review-queue")
     @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
-    public ResponseEntity<Page<PropertyAssetResponse>> getReviewQueue(
+    public ResponseEntity<Page<PropertyListResponse>> getReviewQueue(
             @RequestParam(defaultValue = "PENDING") ApprovalStatus status,
             @RequestParam(defaultValue = "0") int pageNumber,
             @RequestParam(defaultValue = "20") int pageSize) {
@@ -118,7 +122,7 @@ public class PropertyApi {
 
 
     @PostMapping("")
-    public ResponseEntity<PropertyAssetResponse> savePropertyAsset(@RequestBody PropertyRequest propertyRequest,
+    public ResponseEntity<PropertySubmissionResponse> savePropertyAsset(@RequestBody PropertyRequest propertyRequest,
             Authentication authentication, @RequestHeader("Authorization") String authorization) {
         if (authentication == null || !authentication.isAuthenticated()) {
             throw new org.springframework.security.access.AccessDeniedException("Authentication is required.");
@@ -145,11 +149,14 @@ public class PropertyApi {
         }
         asset.setPublicSearchConsent(Boolean.TRUE.equals(request.getPublicSearchConsent()));
         propertyAssets.saveAndFlush(asset);
+        // Consent is what makes an approved property findable, so the index follows it at once:
+        // withdrawing consent must take the property out of search, not wait for a rebuild.
+        propertyService.refreshSearchIndex(asset);
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/resubmit/{propertyId}")
-    public ResponseEntity<PropertyAssetResponse> resubmitPropertyAsset(@RequestBody List<DocumentRequest> propertyDocuments,
+    public ResponseEntity<PropertySubmissionResponse> resubmitPropertyAsset(@RequestBody List<DocumentRequest> propertyDocuments,
             @PathVariable long propertyId, Authentication authentication, @RequestHeader("Authorization") String authorization) {
         PropertyAsset asset = propertyAssets.findById(propertyId)
                 .orElseThrow(() -> new ItemNotFoundException("No asset found with that id!!"));
@@ -159,8 +166,8 @@ public class PropertyApi {
 
     @PostMapping("/approval")
     @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
-    public ResponseEntity<Void> approvePropertyAsset(@RequestBody ApprovalRequest approvalRequest) {
-        return propertyService.approvePropertyAsset(approvalRequest);
+    public ResponseEntity<Void> approvePropertyAsset(@RequestBody ApprovalRequest approvalRequest, @RequestHeader("Authorization") String authorization) {
+        return propertyService.approvePropertyAsset(approvalRequest, authorization);
     }
 
     @DeleteMapping("/{id}")
@@ -169,7 +176,24 @@ public class PropertyApi {
                 .orElseThrow(() -> new ItemNotFoundException("No asset found with that id!!"));
         requireOwnerOrAdmin(asset.getUserId(), authentication, authorization);
         propertyService.deleteById(id);
+        // A deleted property must stop being findable, not linger in the index.
+        propertyService.removeFromSearchIndex(id);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
+    }
+
+    /**
+     * Re-publishes every approved, consented property to the search index.
+     *
+     * <p>The admin repair path for an index that has fallen behind: a search outage at approval
+     * time, or an index rebuilt from empty. Approval itself publishes, so this is not part of
+     * normal operation.
+     */
+    @PostMapping("/search-index/rebuild")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+    public ResponseEntity<java.util.Map<String, Object>> rebuildSearchIndex(
+            @RequestHeader("Authorization") String authorization) {
+        int published = propertyService.rebuildSearchIndex(authorization);
+        return ResponseEntity.ok(java.util.Map.of("published", published));
     }
     @DeleteMapping("/document/{documentId}")
     public ResponseEntity<Void> deleteDocument(@PathVariable Long documentId, Authentication authentication, @RequestHeader("Authorization") String authorization) {
@@ -189,8 +213,8 @@ public class PropertyApi {
             @RequestParam(required = false) PropertyTitle propertyTitle,
             @RequestParam(defaultValue = "0") int pageNumber, @RequestParam(defaultValue = "20") int pageSize) {
 
-        return propertyService.searchPropertiesMinimal(lgaOrProvince, city, null, null,
-                propertyTitle == null ? null : propertyTitle.name(), pageNumber, pageSize);
+        return propertyService.searchPropertiesMinimal(lgaOrProvince, city, state, country,
+                null, propertyTitle, pageNumber, pageSize);
     }
 
     @GetMapping("/search/minimal")
@@ -200,16 +224,28 @@ public class PropertyApi {
             @RequestParam(required = false) String state,
             @RequestParam(required = false) String country,
             @RequestParam(required = false) String title,
+            @RequestParam(required = false) PropertyTitle propertyTitle,
             @RequestParam(defaultValue = "0") int pageNumber,
             @RequestParam(defaultValue = "20") int pageSize) {
 
-        return propertyService.searchPropertiesMinimal(lgaOrProvince, city, state, country, title, pageNumber, pageSize);
+        return propertyService.searchPropertiesMinimal(lgaOrProvince, city, state, country, title, propertyTitle, pageNumber, pageSize);
     }
 
     @PostMapping("/verify")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<PropertyVerificationResponse> verifyProperty (@RequestBody VerificationRequest request) {
         return propertyService.verifyProperty(request);
+    }
+
+    /**
+     * The boundary of a saved property and the boundaries of the registered properties it
+     * intersects, for the map shown to its owner and to a reviewer.
+     */
+    @GetMapping("/{id}/overlaps")
+    public ResponseEntity<org.pario.npv.api.response.PropertyOverlapResponse> getPropertyOverlaps(
+            @PathVariable Long id, Authentication authentication, @RequestHeader("Authorization") String authorization) {
+        requirePropertyOwnerOrAdmin(id, authentication, authorization);
+        return propertyService.findPropertyOverlaps(id, isAdmin(authentication));
     }
 
     @GetMapping("/certificate/all")
@@ -276,12 +312,44 @@ public class PropertyApi {
         return propertyService.findCertificateById(id);
     }
 
+    /**
+     * Checks a certificate someone has been handed.
+     *
+     * <p>Answers only what a holder of the certificate already has in front of them: the
+     * claimant's name, the date it was registered, and whether the stamp code on it belongs to
+     * this certificate. The property address and the parties stay private — a certificate
+     * number must not become a way to read the register.
+     */
     @GetMapping("/certificate/verify/{certificateNo}")
-    public ResponseEntity<org.pario.npv.api.response.PublicCertificateResponse> findCertificateByCertificateNo(@PathVariable String certificateNo) {
+    public ResponseEntity<org.pario.npv.api.response.PublicCertificateResponse> findCertificateByCertificateNo(
+            @PathVariable String certificateNo,
+            @RequestParam(required = false) String code) {
         return certificates.findByCertificateNo(certificateNo)
                 .map(certificate -> ResponseEntity.ok(org.pario.npv.api.response.PublicCertificateResponse.builder()
-                        .claimantName(certificate.getOwner()).build()))
+                        .claimantName(certificate.getOwner())
+                        .certificateNo(certificate.getCertificateNo())
+                        .registeredDate(certificate.getRegisteredDate())
+                        .stampVerified(certificateContentService.codeMatches(certificate, code))
+                        .build()))
                 .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    /**
+     * The full certificate of submission for a property, as specified: the registration
+     * statement, the unique title identification number, the documents that were submitted,
+     * and the stamp code its barcode encodes.
+     *
+     * <p>Composed on the server so that what a customer downloads, what an admin sees and
+     * anything printed from it are one document.
+     */
+    @GetMapping("/certificate/content/property/{propertyId}")
+    public ResponseEntity<org.pario.npv.api.response.CertificateContentResponse> getCertificateContent(
+            @PathVariable Long propertyId, Authentication authentication,
+            @RequestHeader("Authorization") String authorization) {
+        PropertyAsset asset = propertyAssets.findById(propertyId)
+                .orElseThrow(() -> new ItemNotFoundException("No asset found with that id!!"));
+        requireOwnerOrAdmin(asset.getUserId(), authentication, authorization);
+        return ResponseEntity.ok(certificateContentService.byPropertyId(propertyId));
     }
 
     @GetMapping("/property/certificate/{propertyId}")
@@ -294,4 +362,3 @@ public class PropertyApi {
     }
 
 }
-

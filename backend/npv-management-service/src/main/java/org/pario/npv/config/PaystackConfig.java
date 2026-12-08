@@ -4,6 +4,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.pario.npv.exception.ApplicationException;
 import org.pario.npv.instrumentation.interceptor.RestClientLoggingInterceptor;
 import org.pario.npv.payment.PaystackClient;
+import org.pario.npv.payment.PaystackRefundClient;
 import org.pario.npv.payment.PaystackResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -36,6 +37,19 @@ public class PaystackConfig {
 
     @Bean
     public PaystackClient paystackClient(List<HttpMessageConverter<?>> messageConverters) {
+        return proxyFactory(messageConverters).createClient(PaystackClient.class);
+    }
+
+    /**
+     * Refunds sit under a different base path from transactions, so they need their own
+     * declarative client over the same configured provider connection.
+     */
+    @Bean
+    public PaystackRefundClient paystackRefundClient(List<HttpMessageConverter<?>> messageConverters) {
+        return proxyFactory(messageConverters).createClient(PaystackRefundClient.class);
+    }
+
+    private HttpServiceProxyFactory proxyFactory(List<HttpMessageConverter<?>> messageConverters) {
         var httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(60))
                 .version(HttpClient.Version.HTTP_1_1)
@@ -74,8 +88,6 @@ public class PaystackConfig {
                         throw new ApplicationException(response.getStatusCode().toString(), response.getStatusCode().toString(), httpStatus);
                     }
                 }).build();
-        HttpServiceProxyFactory proxyFactory = HttpServiceProxyFactory.builderFor(RestClientAdapter.create(builder))
-                .build();
-        return proxyFactory.createClient(PaystackClient.class);
+        return HttpServiceProxyFactory.builderFor(RestClientAdapter.create(builder)).build();
     }
 }

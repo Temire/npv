@@ -23,6 +23,21 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-validation</artifactId>
 		</dependency>
+		<!-- No secrets-provider dependency here, deliberately. Secrets arrive as
+		     ordinary Spring properties through the "configtree" config import in
+		     application.yml, which is built into Spring Boot. Nothing on this
+		     classpath knows which secrets manager is in use, so changing provider
+		     is an infra change and not a code change. See infra/secrets/README.md.
+		     A spring-cloud-starter-vault-config dependency was tried and removed:
+		     it auto-configures on classpath presence alone, defaults to TOKEN
+		     authentication and failed start-up for anyone without a Vault, and it
+		     would have pinned every service to one provider's API. -->
+		<!-- Actuator: health/info now, and the host for the provider-neutral
+		     secrets reload endpoint in phase 3. Carries no provider knowledge. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-security</artifactId>

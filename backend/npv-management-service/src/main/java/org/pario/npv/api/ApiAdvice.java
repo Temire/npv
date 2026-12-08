@@ -65,16 +65,46 @@ public class ApiAdvice {
         return ResponseEntity.status(status).body(response);
     }
 
+    /**
+     * Answers with the status the thrower asked for.
+     *
+     * <p>This used to answer 400 for every application exception, including the ones raised
+     * with {@code HttpStatus.NOT_FOUND}: "no active subscription" came back as a bad request,
+     * which the plan screen could only show as a failure instead of "choose a plan".
+     */
     @ExceptionHandler(ApplicationException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ResponseEntity<Response> handleApplicationException(ApplicationException e) {
-        HttpStatus status = HttpStatus.BAD_REQUEST;
+        HttpStatus status = HttpStatus.resolve(e.getHttpStatus()) == null
+                ? HttpStatus.BAD_REQUEST : HttpStatus.valueOf(e.getHttpStatus());
         List<Error> errorList = new ArrayList<>();
         errorList.add(new Error("Reason", e.getMessage()));
         Response response = new Response(String.valueOf(status.value()), e.getLocalizedMessage(), errorList);
         return ResponseEntity.status(status).body(response);
     }
 
+
+    /**
+     * Keeps the status a handler deliberately chose.
+     *
+     * <p>Without this, the catch-all below turned every {@code ResponseStatusException} into a
+     * 500, so "not found" and "payment required" reached callers as server faults and clients
+     * could not tell a refusal from a broken service.
+     */
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<Response> handleResponseStatusException(
+            org.springframework.web.server.ResponseStatusException e) {
+        HttpStatus status = HttpStatus.valueOf(e.getStatusCode().value());
+        String message = e.getReason() == null ? status.getReasonPhrase() : e.getReason();
+        List<Error> errorList = new ArrayList<>();
+        errorList.add(new Error("Reason", message));
+        return ResponseEntity.status(status)
+                .body(new Response(String.valueOf(status.value()), message, errorList));
+    }
+
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    public ResponseEntity<?> handleAccessDenied(org.springframework.security.access.AccessDeniedException exception) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(java.util.Map.of("responseMessage", "You do not have permission to perform this action."));
+    }
 
     @ExceptionHandler(Throwable.class)
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)

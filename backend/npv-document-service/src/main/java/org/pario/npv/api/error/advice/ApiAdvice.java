@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.pario.npv.api.error.response.Error;
 import org.pario.npv.api.error.response.Response;
 import org.pario.npv.exception.ApplicationException;
+import org.pario.npv.exception.ItemNotFoundException;
 import org.pario.npv.exception.UnauthorizedUserException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -30,6 +31,35 @@ import java.util.List;
 @RequiredArgsConstructor
 @Slf4j
 public class ApiAdvice {
+
+    /**
+     * A refused request is not a server fault.
+     *
+     * <p>Without these two handlers the catch-all below answered 500 for "access denied" and
+     * for any deliberately chosen status, so a customer reaching an administrator-only route
+     * looked like a broken service to the client and to monitoring.
+     */
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    public ResponseEntity<Response> handleAccessDenied(
+            org.springframework.security.access.AccessDeniedException e) {
+        HttpStatus status = HttpStatus.FORBIDDEN;
+        List<Error> errorList = new ArrayList<>();
+        String message = e.getMessage() == null ? "You do not have permission to perform this action."
+                : e.getMessage();
+        errorList.add(new Error("Reason", message));
+        return ResponseEntity.status(status).body(new Response(String.valueOf(status.value()), message, errorList));
+    }
+
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<Response> handleResponseStatusException(
+            org.springframework.web.server.ResponseStatusException e) {
+        HttpStatus status = HttpStatus.valueOf(e.getStatusCode().value());
+        String message = e.getReason() == null ? status.getReasonPhrase() : e.getReason();
+        List<Error> errorList = new ArrayList<>();
+        errorList.add(new Error("Reason", message));
+        return ResponseEntity.status(status).body(new Response(String.valueOf(status.value()), message, errorList));
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ResponseEntity<Response> handleValidationException(MethodArgumentNotValidException e) {
@@ -48,6 +78,25 @@ public class ApiAdvice {
     @ExceptionHandler(AccountNotFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public ResponseEntity<Response> handleAccountNotFoundException(AccountNotFoundException e) {
+        HttpStatus status = HttpStatus.NOT_FOUND;
+        List<Error> errorList = new ArrayList<>();
+        errorList.add(new Error("Reason", e.getMessage()));
+        Response response = new Response(String.valueOf(status.value()), e.getLocalizedMessage(), errorList);
+        return ResponseEntity.status(status).body(response);
+    }
+
+    /**
+     * A record that is not there is not a server fault.
+     *
+     * <p>Without this, every {@code ItemNotFoundException} fell through to the catch-all and
+     * answered 500, so a property that does not exist, or a certificate that has not been
+     * issued yet, was indistinguishable from the service breaking. The customer screens
+     * cannot tell a missing certificate from an outage on a 500, and a monitor cannot tell a
+     * typo'd id from a real failure.
+     */
+    @ExceptionHandler(ItemNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ResponseEntity<Response> handleItemNotFoundException(ItemNotFoundException e) {
         HttpStatus status = HttpStatus.NOT_FOUND;
         List<Error> errorList = new ArrayList<>();
         errorList.add(new Error("Reason", e.getMessage()));

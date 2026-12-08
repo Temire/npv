@@ -6,7 +6,6 @@ import { useMutation } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
 import npvCountries from "countrycitystatejson";
 import { NpvInput, NpvSelect, NpvButton } from "../../../../components";
 import { useUser, useAuth } from "../../../../context";
@@ -50,19 +49,17 @@ export const AddressDetails = () => {
     if (isLoggedIn && user?.registrationStatus == "COMPLETED") {
       navigate(DASHBOARD_URL);
     }
-  }, [isLoggedIn]);
+  }, [isLoggedIn, navigate, user?.registrationStatus]);
 
   const onCompleteRegistration = useMutation({
     mutationKey: ["userAddress"],
     mutationFn: userRegistrationComplete,
     onSuccess(data) {
-      console.log(data);
       toast.success("Address details added successfully!");
       navigate(DASHBOARD_URL);
       setUser({ ...user, registrationStatus: data?.step });
     },
     onError(error: any) {
-      console.log(error);
       toast.error(error.response?.data.responseMessage);
     }
   });
@@ -70,7 +67,6 @@ export const AddressDetails = () => {
   const handleCompleteRegistration = (values: IUserAddress) => {
     const countryName = npvCountries.getCountryByShort(values.country).name;
     const payload = { ...values, country: countryName };
-    console.log(payload);
     onCompleteRegistration.mutate(payload);
   };
 

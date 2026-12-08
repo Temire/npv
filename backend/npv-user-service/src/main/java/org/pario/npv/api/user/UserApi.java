@@ -7,6 +7,7 @@ package org.pario.npv.api.user;
 import jakarta.validation.Valid;
 import org.pario.npv.api.user.request.*;
 import org.pario.npv.api.user.response.AuthUser;
+import org.pario.npv.api.user.response.ChangePasswordResponse;
 import org.pario.npv.api.user.response.LoginResponse;
 import org.pario.npv.api.user.response.RegistrationStepResponse;
 import org.pario.npv.model.AdminUser;
@@ -29,6 +30,12 @@ public class UserApi {
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
         return userService.validateUser(request);
+    }
+
+    @PostMapping("/session/refresh")
+    public ResponseEntity<org.pario.npv.api.user.response.SessionResponse> refreshSession(
+            @RequestBody RefreshSessionRequest request) {
+        return userService.refreshSession(request);
     }
 
     @PostMapping("/admin/login")
@@ -62,8 +69,10 @@ public class UserApi {
     }
 
     @GetMapping("/admin/all")
-    public ResponseEntity<Page<AdminUser>> getAllAdminUsers(@RequestParam(defaultValue = "0") int pageNumber, @RequestParam(defaultValue = "20") int pageSize) {
-        return userService.getAllAdminUsers(pageNumber, pageSize);
+    public ResponseEntity<Page<AdminUser>> getAllAdminUsers(@RequestParam(defaultValue = "0") int pageNumber, @RequestParam(defaultValue = "20") int pageSize,
+            @RequestParam(required = false) String query, @RequestParam(required = false) Boolean active,
+            @RequestParam(required = false) org.pario.npv.model.enums.Role role) {
+        return userService.getAllAdminUsers(pageNumber, pageSize, query, active, role);
     }
 
     @PostMapping("/registration/step1")
@@ -97,8 +106,10 @@ public class UserApi {
     }
 
     @GetMapping("/all")
-    public ResponseEntity<Page<User>> getAllUsers(@RequestParam(defaultValue = "0") int pageNumber, @RequestParam(defaultValue = "20") int pageSize) {
-        return userService.getAllUsers(pageNumber, pageSize);
+    public ResponseEntity<Page<User>> getAllUsers(@RequestParam(defaultValue = "0") int pageNumber, @RequestParam(defaultValue = "20") int pageSize,
+            @RequestParam(required = false) String query, @RequestParam(required = false) Boolean active,
+            @RequestParam(required = false) org.pario.npv.model.enums.KycStatus kycStatus) {
+        return userService.getAllUsers(pageNumber, pageSize, query, active, kycStatus);
     }
 
     @PutMapping("/manage")
@@ -106,8 +117,12 @@ public class UserApi {
         return userService.manage(request);
     }
 
+    /**
+     * Staged forgotten-password reset. CHANGE_PASSWORD only succeeds when it
+     * carries the single-use proof returned by a successful VERIFY_OTP.
+     */
     @PostMapping("/change-password")
-    public ResponseEntity<Void> forgotPassword(@RequestBody ChangePasswordRequest request) {
+    public ResponseEntity<ChangePasswordResponse> forgotPassword(@RequestBody ChangePasswordRequest request) {
         return userService.changePassword(request);
     }
 }

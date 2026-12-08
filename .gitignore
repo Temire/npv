@@ -1,7 +1,26 @@
 # Local dependencies and credential material in source overlays
 /frontend/npv-web-admin/node_modules/
 /frontend/npv-web-admin/.env.local
+/frontend/npv-web/.env.local
 /backend/npv-document-service/src/main/resources/npv.p12
 /backend/npv-file-service/src/main/resources/npv.p12
 /backend/npv-user-service/src/main/resources/npv.p12
 /backend/npv-user-service/src/main/resources/jwt/private-key.txt
+
+# OpenBao local state: unseal key, root token, AppRole SecretIds and the
+# harvested secret values used to seed the local instance. Never commit.
+/infra/openbao/.local/
+
+# Local agent binaries, environments and caches
+/.agent-tools/
+/.serena/cache/
+/.serena/memories/
+
+# Local QA/run artifacts: screenshots, logs, evidence JSON and throwaway browser
+# profiles written by local verification runs. ~2.6 GB, machine-specific, and the
+# live-test evidence can contain tokens. Keep locally, never commit.
+/.local-run/
+
+# IDE and host-specific agent state
+/.idea/
+/.claude/settings.local.json

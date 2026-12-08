@@ -13,7 +13,7 @@ import { RegistrationStatus } from "../../../../types/enums";
 import * as React from "react";
 import logo from "../../../../assets/logo-colored.png";
 
-export const Sidebar = ({ closeSidebar }: any) => {
+export const Sidebar = ({ closeSidebar }: { closeSidebar: () => void }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useUser();
@@ -69,7 +69,7 @@ export const Sidebar = ({ closeSidebar }: any) => {
   return (
     // <div
     //   className={`hidden md:block w-[250px] h-screen min-h-screen bg-white py-10 px-6 fixed overflow-y-auto`}>
-    <div className="h-screen min-h-screen py-10 px-6">
+    <div className="npv-customer-sidebar h-screen min-h-screen py-10 px-6">
       <div className="h-full flex flex-col justify-between">
         <div>
           <div className="w-full flex gap-3 items-center">
@@ -89,20 +89,17 @@ export const Sidebar = ({ closeSidebar }: any) => {
           </div>
 
           <ul className="flex flex-col gap-3 pt-16 py-10">
-            {navRoutes.slice(0, 4).map((item, index: number) => {
+            {navRoutes.map((item, index: number) => {
               const Icon = item.icon;
               // console.log(location.pathname === item.path);
 
               return (
                 <li key={index} className="flex flex-col w-full">
                   <Link
-                    onClick={closeSidebar}
+                    onClick={() => { closeSidebar(); if (item.name === "Logout") handleLogout(); }}
                     to={item.path}
-                    className={`w-full flex items-center justify-between py-[0.75rem] px-[0.75rem] text-[0.875rem] text-npv_grey rounded-lg font-medium ${
-                      location.pathname.startsWith(item.path)
-                        ? "bg-npv_purple !text-white  border-primary-500"
-                        : "hover:bg-npv_purple/15 hover:text-npv_black"
-                    } `}
+                    className="npv-nav-link"
+                    aria-current={(location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)) ? "page" : undefined}
                   >
                     <div className="inline-flex gap-4 items-center">
                       <div className="text-[20px]">
@@ -117,36 +114,7 @@ export const Sidebar = ({ closeSidebar }: any) => {
           </ul>
         </div>
         <div>
-          <ul className="flex flex-col gap-3 pt-16 py-10">
-            {navRoutes.slice(4, 6).map((item, index: number) => {
-              const Icon = item.icon;
-              // console.log(location.pathname === item.path);
 
-              return (
-                <li key={index} className="flex flex-col w-full">
-                  <Link
-                    to={item.path}
-                    onClick={() => {
-                      closeSidebar();
-                      item.name == "Logout" && handleLogout();
-                    }}
-                    className={`w-full flex items-center justify-between py-[0.75rem] px-[0.75rem] text-[0.875rem] text-npv_grey rounded-lg font-medium ${
-                      location.pathname.startsWith(item.path)
-                        ? "bg-npv_purple !text-white  border-primary-500"
-                        : "hover:bg-npv_purple/15 hover:text-npv_black"
-                    } `}
-                  >
-                    <div className="inline-flex gap-4 items-center">
-                      <div className="text-[20px]">
-                        <Icon />
-                      </div>
-                      {item.name}
-                    </div>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
 
           {registrationStatus !== "COMPLETED" && (
             <div className="w-full rounded-[12px] bg-npv_purple p-4 flex items-center gap-4 text-white">

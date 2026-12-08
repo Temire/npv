@@ -26,7 +26,8 @@ import {
   SIGNUP_PAGE_URL,
   COMPLETE_REGISTRATION_URL,
   VIEW_ASSET_URL,
-  RESUBMIT_DOCUMENT_URL
+  RESUBMIT_DOCUMENT_URL,
+  VERIFY_CERTIFICATE_URL
 } from "../utils/routes.url";
 import { AuthLayout } from "../components/layout/authLayout";
 import { Dashboardlayout } from "../components/layout/dashboardlayout";
@@ -44,16 +45,24 @@ import { RouteGuard } from "../utils";
 import ViewAsset from "../pages/dashboard/assets/view-asset/view-asset";
 import ResubmitDocuments from "../pages/dashboard/assets/resubmit-documents/resubmit-documents";
 import Support from "../pages/dashboard/support/support";
+import VerifyCertificate from "../pages/verify-certificate/verify-certificate";
+
+import { ErrorPage } from "../pages/error/error";
 
 const MainRoutes = () => {
   return (
     <Routes>
+      <Route path="*" element={<ErrorPage notFound />} />
       {/* Landing page */}
       <Route element={<LandingPageLayout />}>
         <React.Fragment>
           <Route path="/" element={<LandingPage />} />
         </React.Fragment>
       </Route>
+
+      {/* Public certificate check: where the barcode on a certificate leads. No sign-in,
+          because whoever is handed a certificate is usually not a customer. */}
+      <Route path={VERIFY_CERTIFICATE_URL} element={<VerifyCertificate />} />
 
       {/* Auth Screens */}
       <Route element={<AuthLayout />}>

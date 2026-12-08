@@ -1,24 +1,28 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import {
-  Bars3Icon,
-  FunnelIcon,
-  MagnifyingGlassIcon,
-} from "@heroicons/react/16/solid";
-import { IoCheckmarkDone } from "react-icons/io5";
-import { IconButton, InputBase, Pagination, Paper } from "@mui/material";
+
+import { Pagination } from "@mui/material";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import * as React from "react";
 import {
-  AssetCard,
   EmptyState,
-  NpvButton,
   PageTitle,
 } from "../../../components";
 import { getApprovedProperties, searchProperty } from "../../../services";
-import { IPropertyData } from "../../../types";
-import { FilterModal, VerifyModal } from "./components";
+import { FilterModal, PaidSearch, VerifyModal } from "./components";
+
+import npvCountries from "countrycitystatejson";
+import { propertyTitles } from "../../../config";
 
 type TPageView = "Explore" | "SearchResults";
+
+type PublicProperty = { city: string; lgaOrProvince: string };
+const PublicPropertyCard = ({ asset }: { asset: PublicProperty }) => (
+  <article className="property-card"><div className="property-info">
+    <h3>Approved property</h3>
+    <p>City: {asset.city || "Not specified"}</p>
+    <p>LGA / Province: {asset.lgaOrProvince || "Not specified"}</p>
+  </div></article>
+);
 
 const DataPortal = () => {
   const [isModalOpen, setIsModalOpen] = React.useState<boolean>(false);
@@ -53,9 +57,10 @@ const DataPortal = () => {
   const {
     data: property_data,
     isLoading,
+    isError,
     refetch,
   } = useQuery({
-    queryKey: ["approvedProperties"],
+    queryKey: ["approvedProperties", pageNumber, pageSize],
     queryFn: () =>
       getApprovedProperties({
         pageNumber,
@@ -81,25 +86,16 @@ const DataPortal = () => {
     onError(err: any) {
       console.log(err);
       setNoResultsFound(true);
-      setSearchQueryError(err.response?.data);
+      setSearchQueryError(err.response?.data || "Search failed");
     },
     // }
   });
 
-  React.useEffect(() => {
-    refetch();
-  }, [pageNumber]);
-
-  React.useEffect(() => {
-    // if (srPageNumber > 0) {
-    handleSearchProperty();
-    // }
-  }, [srPageNumber]);
-
-  const handleSearchProperty = (reset = false) => {
+  const handleSearchProperty = (reset = false, resultPage = 0) => {
     setPageView("SearchResults");
     setSearchQueryError(null);
     setSearchResults([]);
+    setSrPageNumber(resultPage);
     if (reset) {
       setSearchResultsCount(0);
       setSearchResultsPageCount(0);
@@ -107,14 +103,14 @@ const DataPortal = () => {
       setSrPageNumber(0);
     }
     onSearchProperty.mutate({
-      searchQuery,
+      title: searchQuery.trim(),
       propertyTitle: reset ? "" : propertyTitle,
       lgaOrProvince: reset ? "" : lgaOrProvince,
       city: reset ? "" : city,
       state: reset ? "" : state,
       country: reset ? "" : country?.shortName || "",
       pageSize: srPageSize,
-      pageNumber: reset ? 0 : srPageNumber,
+      pageNumber: resultPage,
     });
   };
 
@@ -136,7 +132,7 @@ const DataPortal = () => {
     _event: React.ChangeEvent<unknown>,
     value: number
   ) => {
-    setSrPageNumber(value - 1);
+    handleSearchProperty(false, value - 1);
   };
 
   const propertiesData = property_data?.content || [];
@@ -154,48 +150,23 @@ const DataPortal = () => {
         title="Data portal"
         subtitle="Explore and search for carefully selected and approved properties"
       />
-      <div className="mb-8 lg:mb-14 !mt-10">
-        <div className="flex flex-wrap items-stretch justify-center gap-3 !mx-auto">
-          <Paper
-            component="form"
-            className="!w-full !max-w-[600px] !flex !items-center !py-0.5 !px-1 !shadow-none !border !rounded-full focus-within:!border-npv_purple focus-within:!border-2 !transition-all"
-          >
-            <IconButton sx={{ p: "10px" }} aria-label="menu">
-              <Bars3Icon className="w-5" />
-            </IconButton>
-            <InputBase
-              sx={{ ml: 1, flex: 1 }}
-              placeholder="Search My Property Vault"
-              inputProps={{ "aria-label": "search npv" }}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onKeyDown={handleKeyDownPress}
-            />
-            <IconButton
-              type="button"
-              sx={{ p: "10px" }}
-              aria-label="search"
-              onClick={() => handleSearchProperty()}
-            >
-              <MagnifyingGlassIcon className="w-5" />
-            </IconButton>
-          </Paper>
-          <NpvButton
-            extraClass="!w-full lg:!w-fit !py-2 !rounded-full"
-            click={openModal}
-          >
-            <FunnelIcon className="w-4" />
-            Open filter
-          </NpvButton>
-          <NpvButton
-            extraClass="!w-full lg:!w-fit !py-2 !rounded-full"
-            click={openVerifyModal}
-          >
-            <IoCheckmarkDone className="w-4" />
-            Verify Property
-          </NpvButton>
+      <section className="search-panel">
+        <form className="search-main" onSubmit={event => { event.preventDefault(); handleSearchProperty(); }}>
+          <span aria-hidden="true">&#8981;</span>
+          <input aria-label="Search My Property Vault" placeholder="Search My Property Vault" value={searchQuery} onChange={event => setSearchQuery(event.target.value)} onKeyDown={handleKeyDownPress} />
+          <button className="btn" type="submit">Search</button>
+        </form>
+        <div className="toolbar"><button className="filter-btn" onClick={openModal}>&#9783; Filters</button><button className="btn secondary" onClick={openVerifyModal}>Verify Property</button></div>
+        <div className="filter-grid">
+          <label className="field"><span>Property title</span><select value={propertyTitle} onChange={event => setPropertyTitle(event.target.value)}><option value="">Select property title</option>{propertyTitles.map(title => <option key={title.value} value={title.value}>{title.name}</option>)}</select></label>
+          <label className="field"><span>Country</span><select value={country?.shortName || ""} onChange={event => setCountry(npvCountries.getCountries().find((item: any) => item.shortName === event.target.value) || null)}><option value="">Select country</option>{npvCountries.getCountries().map((item: any) => <option key={item.shortName} value={item.shortName}>{item.name}</option>)}</select></label>
+          <label className="field"><span>State</span><select value={state} onChange={event => setState(event.target.value)}><option value="">Select state</option>{(country ? npvCountries.getStatesByShort(country.shortName) || [] : []).map((item: string) => <option key={item}>{item}</option>)}</select></label>
+          <label className="field"><span>City</span><select value={city} onChange={event => setCity(event.target.value)}><option value="">Select city</option>{(country && state ? npvCountries.getCities(country.shortName,state) || [] : []).map((item: string) => <option key={item}>{item}</option>)}</select></label>
+          <label className="field"><span>LGA / Province</span><input value={lgaOrProvince} onChange={event => setProvince(event.target.value)} placeholder="Enter LGA or province" /></label>
         </div>
-      </div>
+      </section>
+      <PaidSearch />
+      <div className="toolbar"><strong>Approved properties</strong><span className="muted">Browse verified property records</span></div>
 
       {pageView === "Explore" && (
         <>
@@ -216,24 +187,20 @@ const DataPortal = () => {
               ))}
             </div>
           )}
-          {!isLoading && propertiesData.length <= 0 && (
+          {isError && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-6 text-red-800"><p>We could not load approved properties. Please try again.</p><button className="btn secondary mt-3" onClick={() => void refetch()}>Retry</button></div>}
+          {!isLoading && !isError && propertiesData.length <= 0 && (
             <div className="h-[50vh] lg:h-[70vh]">
               <EmptyState text="Nothing to see here yet." />
             </div>
           )}
           {!isLoading && propertiesData.length > 0 && (
             <>
-              <div className="grid grid-cols-1 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                {propertiesData.reverse().map((asset: any, index: number) => (
-                  <AssetCard
-                    key={index}
-                    pageView="data-portal"
-                    asset={asset.propertyAsset}
-                    documents={asset?.documents?.length}
-                  />
+              <div className="property-grid">
+                {propertiesData.map((asset: PublicProperty, index: number) => (
+                  <PublicPropertyCard key={index} asset={asset} />
                 ))}
               </div>
-              <div className="mt-20 w-full">
+              <div className="pagination">
                 <Pagination
                   count={property_data?.totalPages}
                   page={pageNumber + 1}
@@ -313,12 +280,12 @@ const DataPortal = () => {
             onSearchProperty.isSuccess &&
             !noResultsFound && (
               <>
-                <div className="grid grid-cols-1 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                  {searchResults.map((asset: IPropertyData, idx: React.Key) => (
-                    <AssetCard pageView="data-portal" asset={asset} key={idx} />
+                <div className="property-grid">
+                  {searchResults.map((asset: PublicProperty, idx: React.Key) => (
+                    <PublicPropertyCard asset={asset} key={idx} />
                   ))}
                 </div>
-                <div className="mt-20 w-full">
+                <div className="pagination">
                   <Pagination
                     count={srPageCount}
                     page={srPageNumber + 1}

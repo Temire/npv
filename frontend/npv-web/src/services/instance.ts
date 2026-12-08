@@ -1,73 +1,27 @@
-import axios from "axios";
-// import { urlConfig } from "../config";
-import Cookies from "js-cookie";
-import toast from "react-hot-toast";
-
-let axiosInstance: any;
-// const config = urlConfig("8080");
-// console.log(config.baseUrl);
-// const BASE_URL = config.baseUrl;
-
-const setupAxiosInstance = (baseUrl: string) => {
-  // if (!axiosInstance) {
-  axiosInstance = axios.create({
-    baseURL: baseUrl,
-    withCredentials: false,
-    headers: {
-      "Content-Type": "application/json"
-      // "Access-Control-Allow-Origin": "*"
-      // "access-control-allow-credentials": "true"
-      // "access-control-allow-methods": "*"
-    }
-  });
-
-  axiosInstance.interceptors.request.use((config: any) => {
-    const access_token = Cookies.get("access_token");
-
-    if (access_token) {
-      config.headers.Authorization = `Bearer ${access_token}`;
-    }
-
-    if (config.data instanceof FormData) {
-      config.headers["Content-Type"] = "multipart/form-data";
-    }
-
-    return config;
-  });
-
-  axiosInstance.interceptors.response.use(
-    (response: any) => {
-      return response;
-    },
-    (error: {
-      response: { status: number; data: { responseMessage: string } };
-    }) => {
-      if (
-        error.response &&
-        error.response.status === 500 &&
-        error.response.data.responseMessage &&
-        error.response.data.responseMessage.startsWith("JWT expired at")
-      ) {
-        // Handle the JWT expired error here
-        // For example, you might want to redirect to the login page
-        // or attempt to refresh the token
-        console.log("JWT expired, handling error...");
-
-        // Logout();
-        Cookies.remove("access_token");
-        toast.error("Your session has expired. Please log in again.");
-      }
-      return Promise.reject(error);
-    }
-  );
-  // }
-
-  return axiosInstance;
-};
+﻿import axios from "axios";
+import { endSession, ensureSession, readSession } from "./session";
 
 export const getAxiosInstance = (baseUrl: string) => {
-  // const { baseUrl } = urlConfig(port);
-
-  // console.log(baseUrl);
-  return setupAxiosInstance(baseUrl);
+  const instance = axios.create({ baseURL: baseUrl, withCredentials: false, headers: { "Content-Type": "application/json" } });
+  instance.interceptors.request.use(async config => {
+    // Public sign-in/recovery calls must remain usable after a session has ended.
+    const publicRequest = /\/(login|registration|recovery)(\/|$)/.test("/" + config.url);
+    if (!publicRequest) {
+      const hadSession = !!readSession();
+      const token = await ensureSession();
+      if (hadSession && !token) throw new axios.CanceledError("Your session has ended. Please sign in again.");
+      if (token) config.headers.Authorization = `Bearer ${token}`;
+    }
+    if (config.data instanceof FormData) config.headers["Content-Type"] = "multipart/form-data";
+    return config;
+  });
+  instance.interceptors.response.use(response => response, error => {
+    const sentToken = error.config?.headers?.Authorization;
+    const currentToken = readSession()?.token;
+    const expired = error.response?.status === 401 ||
+      (error.response?.status === 500 && error.response?.data?.responseMessage?.startsWith("JWT expired at"));
+    if (expired && currentToken && sentToken === `Bearer ${currentToken}`) endSession();
+    return Promise.reject(error);
+  });
+  return instance;
 };

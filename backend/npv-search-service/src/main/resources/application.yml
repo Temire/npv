@@ -1,4 +1,12 @@
 spring:
+  config:
+    # Secrets arrive as ordinary Spring properties from a directory of files,
+    # one per property, written by whichever secrets provider is configured.
+    # This line is the entire integration: no client library and no provider
+    # name, so changing provider never touches this service.
+    # See infra/secrets/README.md. "optional:" keeps a developer or CI with no
+    # provider working on the values below; a materialized secret overrides them.
+    import: optional:configtree:${NPV_SECRETS_DIR:${user.home}/.npv/secrets/npv-search-service}/
   application:
     name: npv-search-service
 
@@ -25,6 +33,12 @@ security:
   jwt:
     secret-key: 3cfa76ef14937c1c0ea519f8fc057a80fcd04a7420f8e8bcd0a7567c272e007b
     expiration-time: 86400000  # 24h in milliseconds
+    # ROTATION: this key is versioned, not replaced. See JwtKeyring.
+    # A token names the key that signed it in its kid header; a token with no kid
+    # was issued before versioning and is verified under legacy-key-id. Materialize
+    # a new key as security.jwt.secret-keys.v2 here BEFORE the signer starts using
+    # it, and keep a retired key until the longest session could have ended.
+    legacy-key-id: v1
 
 app:
   resourceid: search-service
@@ -33,3 +47,20 @@ app:
 es:
   host: localhost
   port: 9200
+
+# Entitlements live with the money, in the management service: this service spends them
+# there rather than deciding on its own that a search is paid for.
+management-service:
+  base-url: ${MANAGEMENT_SERVICE_URL:http://localhost:8594}
+
+search:
+  paid:
+    # Only used if the management service reports no cap of its own; the paid-for cap
+    # stamped on the plan or purchase always wins.
+    result-cap: ${PAID_SEARCH_RESULT_CAP:10}
+  index:
+    # The document service presents this token when it maintains the index on behalf of a
+    # property owner (consent withdrawn, property deleted), where no admin is involved.
+    # Set NPV_INDEX_TOKEN in both services before deploy; the value below is a local default
+    # only, and an empty value disables token access entirely.
+    service-token: ${NPV_INDEX_TOKEN:npv-local-index-token}
