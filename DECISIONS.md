@@ -217,4 +217,22 @@
   re-materialized and restarted before expiry; there is no in-application renewal.
 - 2026-12-07 Enabling phase 5 creates real database users and generates credential
   values, so it needs a deliberate decision and the provider's database engine
-  configured. It is implemented and verified only to the fallback boundary.
+  configured. It is implemented and verified only to the fallback boundary.- 2026-12-08 PARAAAA-15 The VPS database schema is applied from what the services
+  themselves produce, not from hand-written DDL: each service boots against a fresh
+  empty database and the resulting structure plus first-boot seed rows is transferred.
+  Reason: only one of the six DB services has a Flyway runner, three carry SQL that
+  nothing executes, and the long-lived dev schemas hold debris the current entities no
+  longer map. Column and index signatures are compared between source and target, so a
+  silent difference is caught instead of being discovered at deployment.
+- 2026-12-08 PARAAAA-15 Seeded reference rows (roles, subscription types and plans,
+  Hibernate sequence-table rows, Flyway history, support_email) travel with the
+  structure. Reason: the deployment runtime account holds no DDL privilege, so the
+  DDL-time initialization that normally produces them cannot run on the server. The
+  seeding code is idempotent, verified against a many-restart database, so carrying the
+  rows cannot duplicate them on first boot.
+- 2026-12-08 PARAAAA-15 Operator database access is an SSH tunnel to a loopback-only
+  relay (systemd npv-mysql-tunnel, socat on 127.0.0.1:3306), never an open 3306. Reason:
+  the database holds customer property and KYC records, so reaching it is tied to holding
+  SSH access rather than to knowing a database password; the firewall stays at 22/80/443.
+  Docker cannot publish a host port for a container on an internal network, so the relay
+  is the mechanism and the container IP is resolved per connection rather than pinned.

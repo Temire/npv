@@ -236,3 +236,35 @@ migrations V20261207100000 and V20261207210000 must be applied, the document-ser
 explicitly. Phase 5 (dynamic DB credentials) remains unstarted per the phase-4-only decision. No
 real secret value was generated, replaced or rotated. For future pushes: the managed launcher
 needs the patched-copy workaround for git.exe, written WITHOUT a BOM.
+
+Latest PARAAAA-15 2026-12-08: the Board's confirmation question was answered and PARAAAA-13 is
+CLOSED (done, 18:04:06Z). Read the final TASK_STATE.md section. Three things to carry forward:
+(1) the confirmation is accurate but qualified - services read secrets from a Spring config tree
+at start-up and OpenBao is the source of truth via materialize.ps1, but no service talks to
+OpenBao, so a changed value needs materialize + restart (or the loopback reload endpoint on
+cdn-service/npv-file-service). (2) The local dev vault and the PARAAAA-14 VPS vault use DIFFERENT
+mounts and path layouts with different materializers, and the app is not deployed on the VPS, so
+"production runs on OpenBao" is not yet literally true - that reconciliation sits in no open task.
+(3) Docker on this host needs operator elevation: the Docker Desktop GUI runs but
+com.docker.service is Stopped and Start-Service is denied, so no local OpenBao read is possible
+until that is fixed. Phase 5 remains deliberately not started; PR #9 to main remains a Board action.
+
+Latest PARAAAA-15 2026-12-08 (VPS database migration + remote access): the six VPS
+schemas were EMPTY and are now populated - 30 tables, derived by booting each of the six
+built services against a fresh local database rather than by hand or from the migration
+folder. Read the final TASK_STATE.md section before any deployment work. Four things to
+carry forward: (1) the runtime accounts (<schema>_rt) have NO CREATE/ALTER privilege, so
+Hibernate can never create a missing table at deploy time - every future entity change
+must be applied to the database deliberately, before the new build ships, and ddl-auto
+should move off `update`. (2) The four "apply explicitly" SQL files were correctly NOT
+run: on a schema built from current entities all four conditions already hold; check
+before running them anywhere. (3) Remote DB access is an SSH tunnel to the loopback-only
+systemd relay npv-mysql-tunnel (socat 127.0.0.1:3306, container IP resolved per
+connection). Port 3306 is NOT exposed; ufw still allows 22/80/443 only. Docker refuses to
+publish a host port for a container on an internal network - do not retry that. (4) The
+operator credentials file is C:\Users\iremi\.npv\vps-mysql-access.md (outside git,
+owner-only ACL) and the applied SQL baseline is in C:\Users\iremi\.npv\npv-db-baseline-20261208.
+Harness gotchas that cost time: use audit-bash.cjs not audit.cjs for generated scripts
+(dash breaks on a long quoted string crossing its 8 KiB stdin boundary), never leave
+`docker exec -i` without a redirect in a script piped to the shell, and never call
+execFileSync while an ssh2 forward is pumping.
