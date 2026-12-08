@@ -12,7 +12,7 @@ spring:
   datasource:
     url: jdbc:mysql://localhost:3306/npv_user_service
     username: npv
-    password: $npv$2024
+    password: ${NPV_DB_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
 
 springdoc:
@@ -20,7 +20,7 @@ springdoc:
   swagger-ui:
     oauth:
       clientId:
-      clientSecret: secret
+      clientSecret: ${NPV_OAUTH_CLIENT_SECRET}
       use-basic-authentication-with-access-code-grant: false
     persist-authorization: true
     display-request-duration: true
@@ -34,7 +34,7 @@ server:
   port: 8592
 #  ssl:
 #    key-store: classpath:npv.p12
-#    key-store-password: npv$2024
+#    key-store-password: ${NPV_KEYSTORE_PASSWORD}
 #    key-store-type: PKCS12
 #    key-alias: npv-webservice
 
@@ -49,7 +49,7 @@ notification-service:
 
 security:
   jwt:
-    secret-key: 3cfa76ef14937c1c0ea519f8fc057a80fcd04a7420f8e8bcd0a7567c272e007b
+    secret-key: ${NPV_JWT_SECRET}
     expiration-time: 86400000  # 24h in milliseconds
     # ROTATION: this key is versioned, not replaced. See JwtKeyring.
     # A token names the key that signed it in its kid header; a token with no kid

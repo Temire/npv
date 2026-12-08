@@ -13,7 +13,7 @@ spring:
   datasource:
     url: jdbc:mysql://localhost:3306/npv_authorization_server?serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false
     username: npv
-    password: $npv$2024
+    password: ${NPV_DB_PASSWORD}
   jpa:
     hibernate:
       ddl-auto: update
@@ -21,7 +21,7 @@ spring:
 
 security:
   jwt:
-    secret-key: 3cfa76ef14937c1c0ea519f8fc057a80fcd04a7420f8e8bcd0a7567c272e007b
+    secret-key: ${NPV_JWT_SECRET}
     # Access-token lifetime, not session lifetime. Kept short so a leaked token is
     # useful only briefly; a client in use renews before it runs out.
     expiration-time: 900000  # 15m in milliseconds

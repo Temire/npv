@@ -13,7 +13,7 @@ spring:
   datasource:
     url: jdbc:mysql://localhost:3306/npv_notification_service?createDatabaseIfNotExist=true
     username: ${NPV_DB_USERNAME:npv}
-    password: "${NPV_DB_PASSWORD:$npv$2024}"
+    password: ${NPV_DB_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
 
   jpa:
@@ -25,7 +25,7 @@ spring:
     host: mail.pario.ng
     port: 587
     username: ${NPV_MAIL_USERNAME:info@pario.ng}
-    password: "${NPV_MAIL_PASSWORD:Pario1597$}"
+    password: ${NPV_MAIL_PASSWORD}
     properties:
       mail:
         smtp:
@@ -49,7 +49,7 @@ server:
 
 security:
   jwt:
-    secret-key: 3cfa76ef14937c1c0ea519f8fc057a80fcd04a7420f8e8bcd0a7567c272e007b
+    secret-key: ${NPV_JWT_SECRET}
     expiration-time: 86400000  # 24h in milliseconds
 
 app:
@@ -61,7 +61,7 @@ notification:
     from: ${NPV_MAIL_USERNAME:info@pario.ng}
   otp:
     # Pepper for the stored HMAC of each passcode. Override per environment.
-    secret: ${NPV_OTP_SECRET:3cfa76ef14937c1c0ea519f8fc057a80fcd04a7420f8e8bcd0a7567c272e007b}
+    secret: ${NPV_OTP_SECRET}
     # ROTATION: this pepper is versioned, not replaced. See OtpProperties.
     # Each passcode row records the pepper that hashed it, so to rotate:
     # materialize notification.otp.secrets.v2, set active-secret-id=v2, and keep

@@ -10,7 +10,7 @@ spring:
 
 app:
   cdn:
-    url: ${CDN_PUBLIC_URL:http://localhost:8900/cdn}
+    url: ${CDN_PUBLIC_URL:https://cdn.pario.ng/cdn}
     dir: ${CDN_STORAGE_DIR:${user.home}/.npv/cdn}
     link-signing-secret: ${CDN_LINK_SIGNING_SECRET:}
     link-ttl-seconds: 300
@@ -45,7 +45,7 @@ server:
 
 security:
   jwt:
-    secret-key: 3cfa76ef14937c1c0ea519f8fc057a80fcd04a7420f8e8bcd0a7567c272e007b
+    secret-key: ${NPV_JWT_SECRET}
     expiration-time: 86400000  # 24h in milliseconds
     # ROTATION: this key is versioned, not replaced. See JwtKeyring.
     # A token names the key that signed it in its kid header; a token with no kid
