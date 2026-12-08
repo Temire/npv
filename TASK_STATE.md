@@ -802,3 +802,67 @@ correct remaining mismatches, resolve applicable lint, build, and present Board 
   the age identity that decrypts them both live on the VPS, so losing the VPS loses both. Everything
   else in the task's Definition of Done is complete and evidenced in
   docs/deployment/infrastructure-validation.md.
+
+## PARAAAA-13 Board instructions applied 2026-12-08 (commit, merge, phase 4 live)
+- Board answered the three-decision card: commit onto local dev as-is, merge origin/dev
+  into local dev, phase 4 only then stop. All three done this run.
+- COMMIT 47421b0: the 293 uncommitted paths landed on dev. 512 files, 5MB. Excluded and
+  now gitignored rather than committed: .local-run (2.6GB, 23691 files, browser profiles
+  and live-test evidence that can contain tokens), .idea, .claude/settings.local.json.
+  infra/openbao/.local (unseal key, root token, AppRole SecretIds) was already ignored and
+  stayed ignored. Nothing from phases 1-4 had been committed to any branch before this.
+- MERGE 8d6e119: both sides had independently flattened the same 11 submodules, so git saw
+  add/add on 902 paths; 47 files had real content conflicts. 23 were line-ending only.
+  For JwtService x6, SignedDownloadApi, FileStorageService, CertificateContentService,
+  OtpProperties, OtpService and their tests, everything unique to origin/dev was the
+  single-secret version that phase 3-4 replaced, so ours was kept.
+- origin/dev had ALREADY externalized secrets by a different route: required env vars with
+  no fallback default. Merge keeps the configtree import AND adopts that form, so the four
+  plaintext secrets still on this branch (DB password, JWT key, Paystack test key, SMTP
+  password) are now gone from the tree. All 15 are in infra/secrets/manifest.json, so a
+  configured provider satisfies them; with none, start-up fails loudly.
+- UPSTREAM DEFECT NOT CARRIED OVER: origin/dev set spring.mail.password to
+  ${NPV_DB_PASSWORD}, pointing the mail credential at the database password, which
+  reproduces the 535 auth failure root-caused in PARAAAA-10. Resolved to NPV_MAIL_PASSWORD.
+- Merge verified: 261 tests across all eight secret-bearing modules, zero failures
+  (cdn 22, auth 28, document 60, file 10, management 49, notification 31, search 23,
+  user 38). Evidence .local-run/paraaaa-13-merge/build.log.
+- DEFECT FOUND BY THE LIVE RUN, fixed in 1247b10: a token naming a key id the deployment
+  no longer holds - the ordinary state of any token signed with a retired key - returned
+  HTTP 500, not 401. jjwt throws UnsupportedJwtException and the five verifiers' JWT
+  filters caught only Exception, handing it to a resolver with no mapping. A client told
+  the server is broken never learns to re-authenticate, so a key retirement would look
+  like an outage. Same path covered a plain bad signature, which also returned 500 before.
+  Each filter now catches JwtException ahead of the catch-all and reports the service's own
+  unauthorized exception (already mapped to 401), with one uninformative message.
+  New JwtKeyRetirementStatusTest in user-service (4) and document-service (3); confirmed
+  they fail with the fix reverted. Suite now 268.
+- PHASE 4 LIVE PROOF, 45 checks across the three secrets that cannot be swapped in place.
+  All keys throwaway, generated per run; no real secret generated, replaced or rotated;
+  the shipped manifest keeps versions {} and was never edited (scratch copies were used).
+  JWT, 19 checks over three restarts (real signer 8590 + real verifier 8592, separate
+  JVMs): signer stamps kid; verifier accepts; rotation to v2 leaves the token issued under
+  v1 verifying; unknown kid 401; kid v2 signed with the v1 key 401; no-kid token still
+  verifies under the legacy id; after retiring v1 its token is refused 401.
+  Certificate, 19 checks, READ-ONLY on the 5 real certificates (all stamp_key_id NULL,
+  issued before versioning - the population a first rotation must not break): stamp code
+  identical after rotating the active key and the already-issued certificate still
+  verifies; public check accepts the real code, refuses a wrong one, withholds address
+  and parties; dropping the retired key changes the code and the original stamp stops
+  verifying, which demonstrates why a certificate key is never dropped.
+  OTP, 7 checks on real MySQL: row records key_id v1, stores only a 44-char hash; the code
+  emailed BEFORE the pepper rotation verifies after it; reuse 400; new codes record v2; a
+  row referencing a pepper id no longer held returns 400, not 500. key_id moving to the
+  active pepper on consumption is the documented scrub, not a defect.
+- The real notification and document schemas were confirmed to carry key_id and
+  stamp_key_id, so both phase-4 migrations are applied to real MySQL, not only H2.
+- Cleanup verified: disposable auth user deleted (0 rows in both schemas, no session table);
+  all OTP probe rows deleted (table empty); 5 certificates unchanged with stamp_key_id
+  still NULL; mail went to a local sink on 2525, never to a real address; all throwaway key
+  material and captured mail destroyed; ports 8590/8592/8593/8596/2525 left with no
+  listener, as at run start; real materialized secrets in ~/.npv/secrets untouched.
+- Phase 5 (dynamic database credentials) NOT started - the Board chose phase 4 only.
+- Minor, not fixed: re-materializing into an existing directory warns
+  "could not restrict permissions ... SeSecurityPrivilege" and leaves the previous ACL;
+  a first materialize into a new directory restricts correctly.
+- PR #8 still open and unmerged. Nothing pushed: dev is 3 ahead of origin/dev.
