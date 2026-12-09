@@ -99,6 +99,9 @@ Run order, endpoint matrix and rollback: `deployment/application/README.md`.
 
 ## Blockers (human action)
 
+Re-checked 2026-12-09 17:53Z: still pending. All 3 hosts serve nginx 503 (vhosts not switched),
+10 npv-app containers up since 17:48Z with 0 restarts, origin/dev still 2c9774e (local 2 ahead), Paperclip 200.
+
 1. **Operator (root):** `sudo deployment/application/operator/install.sh es-cert`, then
    `sudo deployment/application/operator/install.sh nginx` (step 6), and push bb7e4db+
    (`sudo -u paperclip git -C /home/paperclip/projects/npv push origin dev`).
