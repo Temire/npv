@@ -6,11 +6,12 @@ history is `.agent/HISTORY.md` and `.agent/tasks/checkpoint-log.md`.
 ## Repository and revision
 
 * Repository `https://github.com/Temire/npv.git`, branch **dev**.
-* Verified revision **61245d5** ("Record PARAAAA-16…"), the last commit before
-  this consolidation. The consolidation commit on top of it touches documentation
-  only — no application source.
+* Head is **642fede** (`docs: consolidate persistent project intelligence and
+  engineering handover`, documentation only). The last revision at which
+  application source was verified is **61245d5** ("Record PARAAAA-16…").
 * `origin/dev` was at `8d6d7d7`, so dev carried one unpushed commit at the start
-  of this task. Both it and the consolidation commit are pushed by PARAAAA-17.
+  of this task. Both it and the consolidation commit are pushed: `origin/dev` and
+  local `dev` are identical at `642fede`, 0 ahead / 0 behind.
 * **All VPS infrastructure code and deployment docs live only on branch
   `infrastructure/paraaaa-14`** (`eb2a26e`, pushed). `dev` has just
   `deployment/scripts/provision/audit-host.sh` and
