@@ -114,10 +114,11 @@ public class UserService {
                 .password(basicInfo.getPassword())
                 .fullName(fullName)
                 .build();
-        var authUserResponse = accessClient.createUser(request);
-
-        // Save the user to the database
+        // Save locally first: a constraint failure here then aborts before the
+        // authorization server is called, and a failed remote call rolls this insert
+        // back, so a failed sign-up never leaves an orphaned login behind.
         User savedUser = users.save(newUser);
+        var authUserResponse = accessClient.createUser(request);
 
         var response = RegistrationStepResponse.builder()
                 .step(RegistrationStatus.STEP_1)
@@ -448,10 +449,11 @@ public class UserService {
                 .password(basicInfo.getPassword())
                 .fullName(fullName)
                 .build();
-        var authUserResponse = accessClient.createUser(request);
-
-        // Save the user to the database
+        // Save locally first: a constraint failure here then aborts before the
+        // authorization server is called, and a failed remote call rolls this insert
+        // back, so a failed sign-up never leaves an orphaned login behind.
         AdminUser savedUser = adminUsers.save(newUser);
+        var authUserResponse = accessClient.createUser(request);
 
         var response = RegistrationStepResponse.builder()
                 .step(RegistrationStatus.COMPLETED)
