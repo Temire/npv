@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Root-only steps of the NPV application deployment. Run from the repository root:
-#   sudo deployment/application/operator/install.sh secrets   # materialize config trees
+#   sudo deployment/application/operator/install.sh secrets   # materialize config trees (+ es-cert)
+#   sudo deployment/application/operator/install.sh es-cert   # only copy the Elasticsearch certificate
 #   sudo deployment/application/operator/install.sh nginx     # switch vhosts from 503 to the app
 #   sudo deployment/application/operator/install.sh nginx-rollback
 # Prerequisites: OpenBao unsealed; service identities fresh
@@ -31,11 +32,21 @@ secrets() {
     # shellcheck disable=SC2086
     if python3 "$configtree" "$svc" ${REQUIRED[$svc]}; then echo "ok   $svc"; else echo "FAIL $svc"; failed=1; fi
   done
-  # The search service trusts the Elasticsearch node certificate (public, not secret).
-  install -m 0644 /opt/npv/configuration/tls/elasticsearch/elasticsearch.crt /opt/npv/releases/elasticsearch-ca.crt \
-    || { echo "FAIL copy Elasticsearch certificate; files present (names only):"
-         ls /opt/npv/configuration/tls/elasticsearch; failed=1; }
+  es_cert || failed=1
   return $failed
+}
+
+# The search service trusts the Elasticsearch node certificate (public, not secret).
+# The infrastructure provisioner stores it as server.crt (self-signed, CN=elasticsearch).
+es_cert() {
+  local src=/opt/npv/configuration/tls/elasticsearch/server.crt
+  if install -m 0644 "$src" /opt/npv/releases/elasticsearch-ca.crt; then
+    echo "ok   Elasticsearch certificate"
+    openssl x509 -in /opt/npv/releases/elasticsearch-ca.crt -noout -subject -enddate -fingerprint -sha256
+  else
+    echo "FAIL copy Elasticsearch certificate; files present (names only):"
+    ls /opt/npv/configuration/tls/elasticsearch; return 1
+  fi
 }
 
 nginx_install() {
@@ -62,7 +73,8 @@ restore() {
 
 case "${1:-}" in
   secrets) secrets ;;
+  es-cert) es_cert ;;
   nginx) nginx_install ;;
   nginx-rollback) restore "$(ls -d "$backup_root"/*/ | sort | tail -1)" ;;
-  *) echo "usage: $0 secrets|nginx|nginx-rollback" >&2; exit 2 ;;
+  *) echo "usage: $0 secrets|es-cert|nginx|nginx-rollback" >&2; exit 2 ;;
 esac
