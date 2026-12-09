@@ -8,8 +8,9 @@ identifiers belong to the previous instance). Current state only; history is in
 
 ## Repository and revision
 
-* Branch `dev`. PAR-1 source baseline 69bcd9b. origin/dev = **e6f1d49** (pushed by the operator);
-  local is ahead by 40d2a1f (memory) and the super-admin bootstrap commit, **push pending**.
+* Branch `dev`. PAR-1 source baseline 69bcd9b. origin/dev = **2ff6128** (operator pushed after
+  running the bootstrap: three `ok` lines). Local ahead: f3fa7da (sign-up fix), 193d1ca
+  (.gitignore) and this checkpoint, **push pending**.
 * Push from agent runs fails: the Paperclip git wrapper forces HTTPS and there is no managed
   GitHub identity. Read-only fetch: `git fetch https://github.com/Temire/npv.git
   +dev:refs/remotes/origin/dev`. Operator: `sudo -u paperclip git -C /home/paperclip/projects/npv push origin dev`.
@@ -44,9 +45,9 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
 
 ## Deployed (verified 2026-12-09 21:22Z)
 
-* Release: all components `npv/<svc>:45d877f`, **except `npv-search-service:e6f1d49`**.
-  Source-wise 45d877f == 7ec03c5 and e6f1d49 adds only the search-service fix, so every
-  running image matches the source at e6f1d49.
+* Release: all components `npv/<svc>:45d877f`, **except `npv-search-service:e6f1d49`** and
+  **`npv-user-service:193d1ca`** (21:58Z, `--no-deps`). Each image matches its module's
+  source at 193d1ca.
 * 11 containers in compose project `npv-app`, 0 restarts. Operator did `es-cert`, `nginx`
   and the push between 17:53Z and 21:13Z; search-service then came up cleanly.
 * Public: npv / npv-admin / npv-api.pario.ng all have valid Let's Encrypt certs (expire
@@ -67,6 +68,20 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
   on `UnauthorizedUserException` + `JwtAuthenticationFilterTest` (3 tests; fail 3/3
   without the fix). Search tests 25/25 pass (maven container, volume `npv-build-m2`).
 
+## Customer sign-up 500 (operator browser test, 21:47Z) — fixed 193d1ca
+
+* user-service: `Data too long for column 'gender'`: `users.gender` was VARCHAR(5), and the form
+  sends "Female". `registerStep1`/`addAdmin` called the auth-server `createUser` **before** the
+  local insert, so the failure left an orphaned auth login and the retries hit a duplicate email.
+* Fix: Flyway `V20261209220000` widens to VARCHAR(20) (applied on start, verified in log);
+  local `save` now runs before the remote call inside `@Transactional`; `SignupOrderingTest`
+  (2). user-service tests 44/44 pass (maven container, `npv-build-m2`, `--network none`).
+* The orphan for the operator's test email is still in `npv_authorization_server.users`. Remove
+  it with `operator/remove-orphan-signup.py` (root; USER role and no user-service profile only).
+  Tested on a throwaway mysql:8.4.13: orphan removed, a complete account and an admin refused.
+* Pre-existing risk (not changed): auth-server `User.role` is `@ManyToOne(cascade = REMOVE)`, so
+  any JPA delete of a user would cascade to the shared `roles` row. The script deletes in SQL.
+
 ## No admin account on the live stack (found 21:28Z)
 
 * Operator admin login → 404 "User not found". Cause: `LocalSuperAdminSeeder` (user-service)
@@ -76,7 +91,7 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
   and admin login also needs an `admin_users` row).
 * Fix: `operator/bootstrap-super-admin.py` (root; README step 8). Tested against a throwaway
   `mysql:8.4.13` container (`--network none`): insert, idempotent re-run, quote in name, seed
-  account locked. **Not yet run on the live DB.**
+  account locked. Run on live DB by the operator at 21:48Z: all `ok`.
 * Follow-up (not done, needs auth-server rebuild): add `@Profile("local")` to `AdminSeeder`.
 
 ## Not verified / open
@@ -93,6 +108,8 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
 
 ## Rollback
 
+* sign-up fix: `NPV_RELEASE=45d877f deployment/application/deploy.sh --no-deps npv-user-service`
+  (the widened column is harmless to the old image).
 * search fix: `NPV_RELEASE=45d877f deployment/application/deploy.sh --no-deps npv-search-service`.
 * nginx: `sudo deployment/application/operator/install.sh nginx-rollback` (503 maintenance).
 * App stop: `docker compose -p npv-app -f deployment/application/docker-compose.yml stop`
@@ -100,5 +117,7 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
 
 ## Next action
 
-Operator runs `sudo python3 deployment/application/operator/bootstrap-super-admin.py`, pushes
-dev, then does the browser pass (admin login, customer signup/OTP/login, customer refused by admin).
+Operator: `sudo python3 /home/paperclip/projects/npv/deployment/application/operator/remove-orphan-signup.py`
+(the test email), push dev, then retry the browser pass: customer sign-up/OTP/login, admin login,
+customer refused by admin. Follow-ups: `@Profile("local")` on auth `AdminSeeder`; drop
+`cascade = REMOVE` on auth `User.role`.
