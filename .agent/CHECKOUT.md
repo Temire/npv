@@ -72,7 +72,7 @@ Run order, endpoint matrix and rollback: `deployment/application/README.md`.
   `npv/api-gateway:7ec03c5` are superseded but kept.
 * NOT yet run: services (blocked on secrets), nginx switch, public journeys.
 
-## Deployment state (2026-12-09 ~17:50Z, run 25191dcc)
+## Deployment state (release 45d877f)
 
 * Operator steps 2–4 done 18:20 CET: 9 identities delivered; all app secrets seeded
   (SMTP + Paystack test key supplied by operator); 8 config trees `ok`. Push done:
@@ -97,30 +97,40 @@ Run order, endpoint matrix and rollback: `deployment/application/README.md`.
 * nginx templates differ from live vhosts only by the proxied `location /` + snippet
   include; same certs and listeners.
 
-## Blockers (human action)
+* **2026-12-09 ~21:10Z:** operator ran `install.sh es-cert` (ok, CN=elasticsearch, SHA-256
+  0E:9C:…:E2:12 — matches) and `install.sh nginx` (nginx -t ok, graceful reload, backup
+  `/opt/npv/releases/nginx-backup/20261209190958`); pushed origin/dev = **a88c4d0**.
+  npv-search-service started (`Started … in 62 s`, 0 restarts). **All 11 containers at
+  release 45d877f are live.**
 
-Re-checked 2026-12-09 17:53Z: still pending. All 3 hosts serve nginx 503 (vhosts not switched),
-10 npv-app containers up since 17:48Z with 0 restarts, origin/dev still 2c9774e (local 2 ahead), Paperclip 200.
+## Public verification (2026-12-09 21:13Z, curl from the VPS)
 
-1. **Operator (root):** `sudo deployment/application/operator/install.sh es-cert`, then
-   `sudo deployment/application/operator/install.sh nginx` (step 6), and push bb7e4db+
-   (`sudo -u paperclip git -C /home/paperclip/projects/npv push origin dev`).
-2. Representative authenticated journeys need a test account, or the operator signing up
-   through the browser (OTP mail goes out through mail.pario.ng).
-3. Pre-existing image `npv/api-gateway:96ffbff-wip` left untouched; origin unknown.
-4. Google Maps browser key not supplied (`VITE_GOOGLE_MAPS_KEY`, D-063 rotation open).
+* TLS valid on all 3 hosts (Let's Encrypt; npv/npv-api expire 2027-03-06, npv-admin
+  2027-03-08); `certbot.timer` active. HTTP → 301 HTTPS on all 3.
+* npv.pario.ng `/`, `/login`, `/verify-certificate` → 200 text/html; npv-admin `/dashboard` → 200.
+  Served bundles: only API origin `https://npv-api.pario.ng` (admin's `http://localhost` is axios internal).
+* npv-api: `POST /api/v1/user/login` unknown user → 404 "User not found" (gateway→user→MySQL);
+  missing field → 400 validation. CORS preflight: npv / npv-admin origins → 200 exact ACAO;
+  foreign origin → 403. `/actuator/health` → 404 (blocked). Unauthenticated
+  `/api/v1/user/all` → 403, `/api/v1/files/1` → 403, `/api/v1/search/properties` → 401.
+* search → elasticsearch:9200: DNS + TCP ok; curl with the mounted pinned cert → verify=0, 401 (no creds).
+* Listening on non-loopback: only 22, 80, 443. Paperclip 200. Memory 6.2/11.9 GiB used.
 
-## Images
+## Known issues / not verified
 
-`deployment/application/build.sh` at 45d877f (log `/tmp/npv-build-par1.log`,
-per-image `.build-logs/`). Do not start containers before operator steps 2–4: with
-missing sources, root dockerd would create empty `/run/npv-secrets/backend/*` dirs and
-a *directory* at `/opt/npv/releases/elasticsearch-ca.crt`.
+* Authenticated journeys (signup/OTP mail, login, property, subscription/Paystack test,
+  admin access separation) not exercised by the agent — operator chose to test via browser.
+* Pre-existing error mapping: missing `Authorization` header / bad path params on
+  property & subscription routes → 500 instead of 401/400 (app code, not deployment).
+* No browser automation available here: console/CORS/mixed-content seen only via HTTP + bundle checks.
+* `npv/api-gateway:96ffbff-wip` image of unknown origin left untouched.
+* Google Maps browser key not supplied (`VITE_GOOGLE_MAPS_KEY`, D-063 rotation open).
 
 ## Next action
 
-After operator es-cert + nginx: start npv-search-service, verify ES connectivity in its
-log, then public checks: TLS on the 3 hosts, `/api/v1/user/login` via npv-api.pario.ng,
-CORS from both origins, SPA loads, `/cdn/`, `/actuator` 404, Paperclip 200.
-Rollback: `install.sh nginx-rollback`; `docker compose -p npv-app -f
-deployment/application/docker-compose.yml stop` (no volumes removed).
+Operator browser test at https://npv.pario.ng (sign up → OTP → login) and admin login at
+https://npv-admin.pario.ng; fix whatever it surfaces. Push this checkpoint commit (agent has
+no push credential): `sudo -u paperclip git -C /home/paperclip/projects/npv push origin dev`.
+Rollback: `sudo deployment/application/operator/install.sh nginx-rollback`;
+`docker compose -p npv-app -f deployment/application/docker-compose.yml stop` (no volumes removed).
+Redeploy/upgrade: `NPV_RELEASE=<tag> deployment/application/deploy.sh [service…]`.
