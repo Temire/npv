@@ -10,11 +10,16 @@ history; history is `.agent/HISTORY.md` and `.agent/tasks/checkpoint-log.md`.
 
 * Branch `dev`, fast-forwarded 487f1eb → **69bcd9b** (= `origin/dev` at
   2026-12-09) at the start of PAR-1. Baseline for PAR-1 source changes: 69bcd9b.
-* Fetch/push: the `github-npv` SSH alias does **not** resolve in agent runs
-  (sandboxed `HOME`, no `~/.ssh/config`) and no managed GitHub identity is bound.
-  Read-only fetch works over public HTTPS:
-  `git fetch https://github.com/Temire/npv.git +dev:refs/remotes/origin/dev`.
-  **Push is blocked** until an operator binds a GitHub identity/deploy key.
+* Fetch/push: agent runs use a sandboxed `HOME`, so the `github-npv` alias in
+  `/home/paperclip/.ssh/config` is not seen. The deploy key there authenticates
+  (`ssh -T` → "Hi Temire/npv!"), but the Paperclip git wrapper forces
+  `url.https://github.com/.insteadOf git@github.com:` and clears credential helpers,
+  so every push goes over HTTPS and fails without a managed identity. Bypassing the
+  wrapper was deliberately not done (platform control). Read-only fetch works:
+  `git fetch https://github.com/Temire/npv.git +dev:refs/remotes/origin/dev`
+  (re-checked 2026-12-09: origin/dev still 69bcd9b).
+  **Push is blocked** until an operator binds a managed GitHub identity for this agent,
+  or pushes `dev` from a normal shell (`git push origin dev`, which fast-forwards).
 * `infrastructure/paraaaa-14` (eb2a26e) fetched to `origin/infrastructure/paraaaa-14`;
   it holds all VPS infra scripts and `docs/deployment/*`.
 
@@ -60,6 +65,11 @@ Run order, endpoint matrix and rollback: `deployment/application/README.md`.
   127.0.0.1, expires 2027-12-07, SHA-256 `0E:9C:59:A1:…:CD:E2:12` (operator: confirm
   against `/opt/npv/configuration/tls/elasticsearch/`).
 * `docker compose config` valid; scripts pass `bash -n` / `py_compile`.
+* **Step 1 done (2026-12-09):** all 11 images built by `build.sh` as `npv/<svc>:45d877f`
+  (45d877f = 7ec03c5 source + memory-only commit). Both SPA bundles embed only
+  `https://npv-api.pario.ng` as API origin (admin's one `http://localhost` is axios's
+  internal non-browser fallback, not config). Interim tags `npv/*:par1`,
+  `npv/api-gateway:7ec03c5` are superseded but kept.
 * NOT yet run: services (blocked on secrets), nginx switch, public journeys.
 
 ## Blockers (human action)
@@ -75,7 +85,14 @@ Run order, endpoint matrix and rollback: `deployment/application/README.md`.
 4. Google Maps browser key not supplied → maps render without a key until
    `VITE_GOOGLE_MAPS_KEY` is provided at build (D-063 rotation still open).
 
+## Images
+
+`deployment/application/build.sh` at 45d877f (log `/tmp/npv-build-par1.log`,
+per-image `.build-logs/`). Do not start containers before operator steps 2–4: with
+missing sources, root dockerd would create empty `/run/npv-secrets/backend/*` dirs and
+a *directory* at `/opt/npv/releases/elasticsearch-ca.crt`.
+
 ## Next action
 
-After operator steps 2–4: `NPV_RELEASE=<rev> deployment/application/deploy.sh`,
+After operator steps 2–4: `NPV_RELEASE=45d877f deployment/application/deploy.sh`,
 check logs, verify DB/ES/inter-service connectivity, then request step 6 (nginx).
