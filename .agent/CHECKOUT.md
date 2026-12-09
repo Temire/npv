@@ -72,24 +72,40 @@ Run order, endpoint matrix and rollback: `deployment/application/README.md`.
   `npv/api-gateway:7ec03c5` are superseded but kept.
 * NOT yet run: services (blocked on secrets), nginx switch, public journeys.
 
+## Deployment state (2026-12-09 ~17:50Z, run 25191dcc)
+
+* Operator steps 2–4 done 18:20 CET: 9 identities delivered; all app secrets seeded
+  (SMTP + Paystack test key supplied by operator); 8 config trees `ok`. Push done:
+  origin/dev = **2c9774e**. ES cert copy FAILED: the file is `server.crt`, not
+  `elasticsearch.crt` → fixed in bb7e4db (`install.sh es-cert` subcommand).
+* **Deployed** `NPV_RELEASE=45d877f deploy.sh <all except npv-search-service>`: 8 backends
+  + 2 SPAs running, 0 restarts, every backend logged `Started … in 56–107 s`, no ERROR /
+  UnknownHost / connection-refused at startup (DB connections OK). Peak load 18 during
+  startup; Paperclip stayed 200.
+* npv-search-service NOT started: its cert mount source is missing, and starting it would
+  make dockerd create a directory there. Start it after `es-cert`:
+  `NPV_RELEASE=45d877f deployment/application/deploy.sh npv-search-service`.
+* Verified on loopback (127.0.0.1:8490 gateway): `POST /api/v1/user/login` (unknown user)
+  → 404 "User not found" from user-service (gateway→user→MySQL path OK). CORS preflight:
+  npv-admin origin → 200 with exact ACAO; foreign origin → 403. property/subscription
+  routes reach document/management (app 500 on a non-numeric id: pre-existing error
+  mapping, type mismatch → 500 not 400). Search route → UnknownHost (not started, expected).
+* Internal DNS+TCP+HTTP from caller containers OK: user→auth:8590, user→notification:8596,
+  file/document→user:8592, document→notification, management→auth, gateway→file/document/
+  management/user (responses 403/500 come from the target apps, since actuator isn't exposed).
+* SPAs: 8480 `/`, `/login`, `/verify-certificate` and 8481 `/dashboard` → 200 text/html.
+* nginx templates differ from live vhosts only by the proxied `location /` + snippet
+  include; same certs and listeners.
+
 ## Blockers (human action)
 
-1. **Operator (root):** steps 2–4 and 6 in `deployment/application/README.md`
-   — refresh identities, seed secrets (needs provisioner token, SMTP password,
-   Paystack test key), materialize config trees, later switch nginx.
-   Confirm the Elasticsearch certificate filename used by `install.sh secrets`.
-2. **Push:** deploy key `~paperclip/.ssh/npv_deploy_key` (ED25519, SHA256:nKcGTGGy…,
-   comment `pario-paperclip-npv`) authenticates to Temire/npv (verified 2026-12-09
-   with `ssh -i … -T github-npv`), but agent runs can't use it: the runtime sets
-   `core.sshCommand=ssh -F /dev/null -o IdentityFile=none`, and `$HOME` is a temp dir.
-   Do not bypass that. Operator pushes with `sudo -u paperclip git -C
-   /home/paperclip/projects/npv push origin dev`. Write access is unconfirmed; GitHub
-   deploy keys can't be edited, so re-add with "Allow write access" if refused.
-   Fallback approved 2026-12-09: squashed push via the connected GitHub account (new hashes).
-3. Pre-existing image `npv/api-gateway:96ffbff-wip` (rev not in repo, compose
-   project "application") — left untouched; origin unknown.
-4. Google Maps browser key not supplied → maps render without a key until
-   `VITE_GOOGLE_MAPS_KEY` is provided at build (D-063 rotation still open).
+1. **Operator (root):** `sudo deployment/application/operator/install.sh es-cert`, then
+   `sudo deployment/application/operator/install.sh nginx` (step 6), and push bb7e4db+
+   (`sudo -u paperclip git -C /home/paperclip/projects/npv push origin dev`).
+2. Representative authenticated journeys need a test account, or the operator signing up
+   through the browser (OTP mail goes out through mail.pario.ng).
+3. Pre-existing image `npv/api-gateway:96ffbff-wip` left untouched; origin unknown.
+4. Google Maps browser key not supplied (`VITE_GOOGLE_MAPS_KEY`, D-063 rotation open).
 
 ## Images
 
@@ -100,5 +116,8 @@ a *directory* at `/opt/npv/releases/elasticsearch-ca.crt`.
 
 ## Next action
 
-After operator steps 2–4: `NPV_RELEASE=45d877f deployment/application/deploy.sh`,
-check logs, verify DB/ES/inter-service connectivity, then request step 6 (nginx).
+After operator es-cert + nginx: start npv-search-service, verify ES connectivity in its
+log, then public checks: TLS on the 3 hosts, `/api/v1/user/login` via npv-api.pario.ng,
+CORS from both origins, SPA loads, `/cdn/`, `/actuator` 404, Paperclip 200.
+Rollback: `install.sh nginx-rollback`; `docker compose -p npv-app -f
+deployment/application/docker-compose.yml stop` (no volumes removed).

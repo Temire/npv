@@ -35,7 +35,7 @@ source default stays `localhost` so local development is unchanged.
 | 1 | agent | `deployment/application/build.sh` (all images tagged with the commit) |
 | 2 | operator | OpenBao unsealed; `sudo python3 /opt/npv/scripts/provision/service-identities.py` |
 | 3 | operator | `sudo python3 deployment/application/operator/seed-application-secrets.py` (asks for provisioner token, SMTP password, Paystack **test** key; generates the rest; never overwrites) |
-| 4 | operator | `sudo deployment/application/operator/install.sh secrets` (config trees + Elasticsearch cert copy) |
+| 4 | operator | `sudo deployment/application/operator/install.sh secrets` (config trees + Elasticsearch cert copy from `tls/elasticsearch/server.crt`; `install.sh es-cert` repeats only the copy) |
 | 5 | agent | `NPV_RELEASE=<rev> deployment/application/deploy.sh`, then check logs and internal connectivity |
 | 6 | operator | `sudo deployment/application/operator/install.sh nginx` (backs up vhosts, `nginx -t`, graceful reload) |
 | 7 | agent | public verification (TLS, routing, CORS, journeys) |
