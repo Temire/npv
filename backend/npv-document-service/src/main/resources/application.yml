@@ -38,10 +38,10 @@ app:
   permitted-paths: "/favicon.ico,/v3/api-docs/**,/swagger-ui/index.html,/swagger-ui.html"
 
 user-service:
-  url: http://localhost:8592
+  url: ${USER_SERVICE_URL:http://localhost:8592}
 
 notification-service:
-  url: http://localhost:8596
+  url: ${NOTIFICATION_SERVICE_URL:http://localhost:8596}
 
 # The certificate of submission carries a stamp code derived from the record it was issued
 # for, so one certificate cannot be passed off as another. Set NPV_CERTIFICATE_SIGNING_KEY in

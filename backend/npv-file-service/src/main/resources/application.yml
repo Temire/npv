@@ -34,7 +34,7 @@ app:
   permitted-paths: "/favicon.ico,/v3/api-docs/**,/swagger-ui/index.html,/swagger-ui.html"
 
 user-service:
-  url: http://localhost:8592
+  url: ${USER_SERVICE_URL:http://localhost:8592}
 
 server:
   port: 8591

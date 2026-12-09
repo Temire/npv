@@ -1,0 +1,177 @@
+# NPV application stack on the VPS (Compose project "npv-app").
+#
+#   NPV_RELEASE=<git-short-rev> docker compose -f deployment/application/docker-compose.yml up -d
+#
+# Images are built by deployment/application/build.sh and tagged npv/<service>:${NPV_RELEASE}.
+# Rollback = re-run "up -d" with the previous NPV_RELEASE (images are kept).
+#
+# Networks
+#   npv-app   internal bridge: service-to-service traffic, Docker DNS names below.
+#   npv-edge  ordinary bridge: loopback port publishing for nginx, and egress for
+#             SMTP (notification) and Paystack (management). Nothing binds 0.0.0.0.
+#   npv-data  existing internal network of the infrastructure project (mysql, elasticsearch).
+#
+# Secrets: each secret-bearing service mounts its OpenBao-materialized Spring config tree
+# from /run/npv-secrets/backend/<service> (prepared by the operator with
+# /opt/npv/scripts/secrets/service-configtree.py). The import is mandatory, so a missing
+# tree stops the service instead of starting it half-configured.
+
+x-java: &java
+  restart: unless-stopped
+  user: "10001:10001"
+  read_only: true
+  tmpfs: ["/tmp"]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: local
+    options: {max-size: 10m, max-file: "3"}
+
+x-secrets-env: &secrets-env
+  SPRING_CONFIG_IMPORT: configtree:/run/secrets/config/
+  NPV_SECRETS_DIR: /run/secrets/config
+  JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=70.0 -XX:+ExitOnOutOfMemoryError
+
+services:
+  api-gateway:
+    <<: *java
+    image: npv/api-gateway:${NPV_RELEASE:?set NPV_RELEASE}
+    mem_limit: 512m
+    ports: ["127.0.0.1:8490:8490"]
+    environment:
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=70.0 -XX:+ExitOnOutOfMemoryError
+      NPV_USER_SERVICE_URI: http://npv-user-service:8592
+      NPV_FILE_SERVICE_URI: http://npv-file-service:8591
+      NPV_DOCUMENT_SERVICE_URI: http://npv-document-service:8593
+      NPV_MANAGEMENT_SERVICE_URI: http://npv-management-service:8594
+      NPV_SEARCH_SERVICE_URI: http://npv-search-service:8595
+      NPV_CORS_ALLOWED_ORIGINS: https://npv.pario.ng,https://npv-admin.pario.ng
+    networks: [npv-app, npv-edge]
+
+  npv-authorization-server:
+    <<: *java
+    image: npv/npv-authorization-server:${NPV_RELEASE:?set NPV_RELEASE}
+    mem_limit: 640m
+    environment: *secrets-env
+    volumes: ["/run/npv-secrets/backend/npv-authorization-server:/run/secrets/config:ro"]
+    networks: [npv-app, npv-data]
+
+  npv-user-service:
+    <<: *java
+    image: npv/npv-user-service:${NPV_RELEASE:?set NPV_RELEASE}
+    mem_limit: 640m
+    environment:
+      <<: *secrets-env
+      AUTH_SERVICE_URL: http://npv-authorization-server:8590
+      NOTIFICATION_SERVICE_URL: http://npv-notification-service:8596
+    volumes: ["/run/npv-secrets/backend/npv-user-service:/run/secrets/config:ro"]
+    networks: [npv-app, npv-data]
+
+  npv-notification-service:
+    <<: *java
+    image: npv/npv-notification-service:${NPV_RELEASE:?set NPV_RELEASE}
+    mem_limit: 640m
+    environment: *secrets-env
+    volumes: ["/run/npv-secrets/backend/npv-notification-service:/run/secrets/config:ro"]
+    networks: [npv-app, npv-data, npv-edge]   # edge: SMTP egress to mail.pario.ng:587
+
+  npv-file-service:
+    <<: *java
+    image: npv/npv-file-service:${NPV_RELEASE:?set NPV_RELEASE}
+    mem_limit: 512m
+    environment:
+      <<: *secrets-env
+      USER_SERVICE_URL: http://npv-user-service:8592
+      CDN_PUBLIC_URL: https://npv-api.pario.ng/cdn
+      CDN_STORAGE_DIR: /var/lib/npv/cdn
+      # Spring's default is 1MB per file; align with nginx client_max_body_size 25m.
+      SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE: 20MB
+      SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE: 25MB
+    volumes:
+      - "/run/npv-secrets/backend/npv-file-service:/run/secrets/config:ro"
+      - "npv-cdn-files:/var/lib/npv/cdn"
+    networks: [npv-app]
+
+  cdn-service:
+    <<: *java
+    image: npv/cdn-service:${NPV_RELEASE:?set NPV_RELEASE}
+    mem_limit: 384m
+    ports: ["127.0.0.1:8900:8900"]   # nginx exposes only /cdn/ on npv-api.pario.ng
+    environment:
+      <<: *secrets-env
+      CDN_STORAGE_DIR: /var/lib/npv/cdn
+      CDN_ALLOWED_ORIGINS: https://npv.pario.ng,https://npv-admin.pario.ng
+    volumes:
+      - "/run/npv-secrets/backend/cdn-service:/run/secrets/config:ro"
+      - "npv-cdn-files:/var/lib/npv/cdn:ro"
+    networks: [npv-app, npv-edge]
+
+  npv-document-service:
+    <<: *java
+    image: npv/npv-document-service:${NPV_RELEASE:?set NPV_RELEASE}
+    mem_limit: 768m
+    environment:
+      <<: *secrets-env
+      USER_SERVICE_URL: http://npv-user-service:8592
+      NOTIFICATION_SERVICE_URL: http://npv-notification-service:8596
+      SEARCH_SERVICE_URL: http://npv-search-service:8595
+      NPV_CERTIFICATE_VERIFICATION_URL: https://npv.pario.ng/verify-certificate
+    volumes: ["/run/npv-secrets/backend/npv-document-service:/run/secrets/config:ro"]
+    networks: [npv-app, npv-data]
+
+  npv-management-service:
+    <<: *java
+    image: npv/npv-management-service:${NPV_RELEASE:?set NPV_RELEASE}
+    mem_limit: 640m
+    environment:
+      <<: *secrets-env
+      AUTH_SERVICE_URL: http://npv-authorization-server:8590
+    volumes: ["/run/npv-secrets/backend/npv-management-service:/run/secrets/config:ro"]
+    networks: [npv-app, npv-data, npv-edge]   # edge: Paystack API egress
+
+  npv-search-service:
+    <<: *java
+    image: npv/npv-search-service:${NPV_RELEASE:?set NPV_RELEASE}
+    mem_limit: 640m
+    environment:
+      <<: *secrets-env
+      MANAGEMENT_SERVICE_URL: http://npv-management-service:8594
+      NPV_ELASTICSEARCH_CA_CERTIFICATE: /run/npv/elasticsearch-ca.crt
+    volumes:
+      - "/run/npv-secrets/backend/npv-search-service:/run/secrets/config:ro"
+      # Public certificate of the infrastructure Elasticsearch node (self-signed, CN=elasticsearch).
+      - "${NPV_ES_CA_FILE:?path to the Elasticsearch certificate}:/run/npv/elasticsearch-ca.crt:ro"
+    networks: [npv-app, npv-data]
+
+  npv-web:
+    image: npv/npv-web:${NPV_RELEASE:?set NPV_RELEASE}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m
+    ports: ["127.0.0.1:8480:8080"]
+    networks: [npv-edge]
+
+  npv-web-admin:
+    image: npv/npv-web-admin:${NPV_RELEASE:?set NPV_RELEASE}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m
+    ports: ["127.0.0.1:8481:8080"]
+    networks: [npv-edge]
+
+volumes:
+  npv-cdn-files:
+    name: npv-cdn-files
+
+networks:
+  npv-app:
+    name: npv-app
+    internal: true
+  npv-edge:
+    name: npv-edge
+  npv-data:
+    external: true
+    name: npv-data

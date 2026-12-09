@@ -15,31 +15,31 @@ spring:
           filters:
             - RewritePath=/v3/api-docs/(?<path>.*), /$\{path}
         - id: user-service
-          uri: http://localhost:8592
+          uri: ${NPV_USER_SERVICE_URI:http://localhost:8592}
           predicates:
             - Path=/users/**, /api/v1/user/**
           filters:
             - RewritePath=/users/(?<path>.*), /$\{path}
         - id: file-service
-          uri: http://localhost:8591
+          uri: ${NPV_FILE_SERVICE_URI:http://localhost:8591}
           predicates:
             - Path=/file/**, /api/v1/files/**
           filters:
             - RewritePath=/file/(?<path>.*), /$\{path}
         - id: document-service
-          uri: http://localhost:8593
+          uri: ${NPV_DOCUMENT_SERVICE_URI:http://localhost:8593}
           predicates:
             - Path=/propertys/**, /api/v1/property/**
           filters:
             - RewritePath=/propertys/(?<path>.*), /$\{path}
         - id: management-service
-          uri: http://localhost:8594
+          uri: ${NPV_MANAGEMENT_SERVICE_URI:http://localhost:8594}
           predicates:
             - Path=/subscriptions/**, /api/v1/subscription/**
           filters:
             - RewritePath=/subscriptions/(?<path>.*), /$\{path}
         - id: search-service
-          uri: http://localhost:8595
+          uri: ${NPV_SEARCH_SERVICE_URI:http://localhost:8595}
           predicates:
             - Path=/searches/**, /api/v1/search/**
           filters:
@@ -47,9 +47,12 @@ spring:
       globalcors:
         corsConfigurations:
           '[/**]':
-            allowedOrigins: "*"
-            allowedMethods: "*"
+            # Explicit origins, never "*": the SPAs send bearer tokens cross-origin.
+            # Deployed value: https://npv.pario.ng,https://npv-admin.pario.ng
+            allowedOrigins: ${NPV_CORS_ALLOWED_ORIGINS:http://localhost:5174,http://localhost:5175}
+            allowedMethods: GET,POST,PUT,PATCH,DELETE,OPTIONS
             allowedHeaders: "*"
+            maxAge: 3600
         add-to-simple-url-handler-mapping: true
       httpclient:
         compression: true

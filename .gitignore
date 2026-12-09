@@ -25,3 +25,6 @@
 # IDE and host-specific agent state
 /.idea/
 /.claude/settings.local.json
+
+# Image build logs written by deployment/application/build.sh
+/.build-logs/

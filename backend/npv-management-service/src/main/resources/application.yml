@@ -72,7 +72,7 @@ server:
   port: 8594
 
 auth-service:
-  url: http://localhost:8590
+  url: ${AUTH_SERVICE_URL:http://localhost:8590}
 payment:
   base-url: https://api.paystack.co
   api-key: ${PAYMENT_API_KEY}

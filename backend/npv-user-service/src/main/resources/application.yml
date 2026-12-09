@@ -40,12 +40,12 @@ server:
 
 
 auth-service:
-  url: http://localhost:8590
+  url: ${AUTH_SERVICE_URL:http://localhost:8590}
 
 notification-service:
   # The platform notification service owns OTP issuance/verification and email
   # delivery. This replaced the external motp.pythonanywhere.com provider.
-  url: http://localhost:8596/api/v1/notifications
+  url: ${NOTIFICATION_SERVICE_URL:http://localhost:8596}/api/v1/notifications
 
 security:
   jwt:
