@@ -2,135 +2,91 @@
 
 Project: NPV (Nigeria Property Vault), repository `github.com/Temire/npv`,
 workspace `/home/paperclip/projects/npv` on the VPS itself.
-Last checkpoint: 2026-12-09, **PAR-1** (VPS-hosted Paperclip; the old PARAAAA-*
-identifiers belong to the previous instance). This is current state, not
-history; history is `.agent/HISTORY.md` and `.agent/tasks/checkpoint-log.md`.
+Last checkpoint: 2026-12-09 ~21:25Z, **PAR-1** (VPS-hosted Paperclip; the old PARAAAA-*
+identifiers belong to the previous instance). Current state only; history is in
+`.agent/HISTORY.md` and `.agent/tasks/checkpoint-log.md`.
 
 ## Repository and revision
 
-* Branch `dev`, fast-forwarded 487f1eb → **69bcd9b** (= `origin/dev` at
-  2026-12-09) at the start of PAR-1. Baseline for PAR-1 source changes: 69bcd9b.
-* Fetch/push: agent runs use a sandboxed `HOME`, so the `github-npv` alias in
-  `/home/paperclip/.ssh/config` is not seen. The deploy key there authenticates
-  (`ssh -T` → "Hi Temire/npv!"), but the Paperclip git wrapper forces
-  `url.https://github.com/.insteadOf git@github.com:` and clears credential helpers,
-  so every push goes over HTTPS and fails without a managed identity. Bypassing the
-  wrapper was deliberately not done (platform control). Read-only fetch works:
-  `git fetch https://github.com/Temire/npv.git +dev:refs/remotes/origin/dev`
-  (re-checked 2026-12-09: origin/dev still 69bcd9b).
-  **Push is blocked** until an operator binds a managed GitHub identity for this agent,
-  or pushes `dev` from a normal shell (`git push origin dev`, which fast-forwards).
-* `infrastructure/paraaaa-14` (eb2a26e) fetched to `origin/infrastructure/paraaaa-14`;
-  it holds all VPS infra scripts and `docs/deployment/*`.
+* Branch `dev`. PAR-1 source baseline 69bcd9b. origin/dev = **e6f1d49** (search fix, pushed
+  by the operator); local is ahead only by this memory commit, **push pending**.
+* Push from agent runs fails: the Paperclip git wrapper forces HTTPS and there is no managed
+  GitHub identity. Read-only fetch: `git fetch https://github.com/Temire/npv.git
+  +dev:refs/remotes/origin/dev`. Operator: `sudo -u paperclip git -C /home/paperclip/projects/npv push origin dev`.
 
-## Environment facts verified on the VPS (PAR-1)
+## Environment (verified on the VPS, PAR-1)
 
-* Agent runs as `paperclip` (uid 999), member of `docker`, **no sudo**.
-  `/opt/npv/*`, `/run/npv-secrets`, `/etc/letsencrypt/live` are root-only;
-  nginx vhosts readable but not writable. Using docker-group access to write
-  root-owned host files would bypass OS controls — deliberately not done.
-* No JDK/Maven on host → backend builds must run in containers. Node + npm on host.
-* 6 CPU, 11 GiB RAM (8.6 GiB free), 171 GB free disk.
-* Running: `npv-data-mysql-1`, `npv-data-elasticsearch-1` (both healthy, no host
-  ports, network `npv-data`), `npv-infrastructure-openbao-1` (127.0.0.1:8200).
-  Compose project dir `/opt/npv/infrastructure`. Data on bind mounts under
-  `/opt/npv/data`, not named volumes.
-* nginx: vhosts `npv.pario.ng`, `npv-admin.pario.ng`, `npv-api.pario.ng`
-  (503 maintenance + Let's Encrypt TLS + HTTP→HTTPS), `paperclip.pario.ng`
-  (200, untouched). `/actuator` blocked on the API vhost; 25 MiB body limit.
+* Agent = `paperclip` (uid 999), in `docker`, **no sudo**; `/opt/npv/*`, `/run/npv-secrets`,
+  `/etc/letsencrypt/live`, nginx vhosts are root-only. Do not use docker-group access to write
+  root-owned host files (bypasses OS controls). No JDK/Maven on host: build in containers.
+* Infra (compose dir `/opt/npv/infrastructure`): `npv-data-mysql-1`, `npv-data-elasticsearch-1`
+  (network `npv-data`, no host ports), `npv-infrastructure-openbao-1` (127.0.0.1:8200).
+  Data on bind mounts under `/opt/npv/data`. ES cert SHA-256 `0E:9C:59:A1:…:CD:E2:12`, exp 2027-12-07.
+* nginx vhosts for the three hosts proxy to 127.0.0.1 (8480 web, 8481 admin, 8490 gateway,
+  `/cdn` → 8900); `/actuator` blocked; 25 MiB body limit. `paperclip.pario.ng` untouched.
+* `infrastructure/paraaaa-14` (eb2a26e) holds VPS infra scripts and `docs/deployment/*`.
 
-## Gaps found and their fixes (PAR-1, commit 7ec03c5, local only)
+## PAR-1 deployment fixes (7ec03c5, bb7e4db, e6f1d49)
 
 | Gap | Fix |
 | --- | --- |
-| `localhost` upstreams in gateway + inter-service URLs | `${VAR:localhost}` placeholders; Compose sets Docker DNS (D-096) |
-| Gateway CORS `*`, `@CrossOrigin("*")` on UserApi | explicit origins via `NPV_CORS_ALLOWED_ORIGINS`; annotation removed (D-097) |
-| Search ES client plain HTTP, no auth | reads `spring.elasticsearch.*` + pinned cert (D-098) |
-| File links → nonexistent `cdn.pario.ng` | `https://npv-api.pario.ng/cdn` via nginx (D-095) |
-| Spring 1 MB upload default vs nginx 25 MiB | 20 MB/25 MB env in Compose (D-099) |
-| No Dockerfiles/compose on dev | `backend/Dockerfile`, `frontend/Dockerfile`, `deployment/application/*` |
-| App secrets absent from VPS vault | `operator/seed-application-secrets.py` (D-100) — **operator must run** |
+| `localhost` upstreams in gateway + inter-service URLs | `${VAR:localhost}`; Compose sets Docker DNS (D-096) |
+| Gateway CORS `*`, `@CrossOrigin("*")` | explicit `NPV_CORS_ALLOWED_ORIGINS` (D-097) |
+| Search ES client plain HTTP, no auth | `spring.elasticsearch.*` + pinned cert (D-098) |
+| File links → nonexistent `cdn.pario.ng` | `https://npv-api.pario.ng/cdn` (D-095) |
+| Spring 1 MB upload default | 20 MB/25 MB in Compose (D-099) |
+| No Dockerfiles/compose on dev | `backend/`, `frontend/Dockerfile`, `deployment/application/*` |
+| App secrets absent from vault | `operator/seed-application-secrets.py` (D-100), done |
+| ES cert named `server.crt` | `install.sh es-cert` (bb7e4db), done |
+| Search empty 200 on bad JWT | `@ResponseStatus(401)` (e6f1d49) |
 
-Run order, endpoint matrix and rollback: `deployment/application/README.md`.
+Run order, endpoint matrix, rollback: `deployment/application/README.md`.
 
-## Verification so far
+## Deployed (verified 2026-12-09 21:22Z)
 
-* Tests (in maven container): api-gateway 1/1, npv-user-service 42/42,
-  npv-search-service 22/23 — the one error is `contextLoads` needing a live MySQL
-  on localhost (environmental, unrelated to the change).
-* Customer bundle built with defaults: only `https://npv-api.pario.ng` as API
-  origin; no localhost/private hosts.
-* ES pinning: curl with the presented cert as sole trust anchor → TLS verified,
-  HTTP 401 unauthenticated. Cert CN=elasticsearch, SAN elasticsearch/localhost/
-  127.0.0.1, expires 2027-12-07, SHA-256 `0E:9C:59:A1:…:CD:E2:12` (operator: confirm
-  against `/opt/npv/configuration/tls/elasticsearch/`).
-* `docker compose config` valid; scripts pass `bash -n` / `py_compile`.
-* **Step 1 done (2026-12-09):** all 11 images built by `build.sh` as `npv/<svc>:45d877f`
-  (45d877f = 7ec03c5 source + memory-only commit). Both SPA bundles embed only
-  `https://npv-api.pario.ng` as API origin (admin's one `http://localhost` is axios's
-  internal non-browser fallback, not config). Interim tags `npv/*:par1`,
-  `npv/api-gateway:7ec03c5` are superseded but kept.
-* NOT yet run: services (blocked on secrets), nginx switch, public journeys.
+* Release: all components `npv/<svc>:45d877f`, **except `npv-search-service:e6f1d49`**.
+  Source-wise 45d877f == 7ec03c5 and e6f1d49 adds only the search-service fix, so every
+  running image matches the source at e6f1d49.
+* 11 containers in compose project `npv-app`, 0 restarts. Operator did `es-cert`, `nginx`
+  and the push between 17:53Z and 21:13Z; search-service then came up cleanly.
+* Public: npv / npv-admin / npv-api.pario.ng all have valid Let's Encrypt certs (expire
+  2027-03-06/08), HTTP→HTTPS 301. SPAs `/`, `/login`, `/dashboard` → 200. Paperclip 200.
+* API via https://npv-api.pario.ng: login (unknown user) → 404 "User not found" (gateway→user→
+  MySQL). CORS preflight: npv and npv-admin origins → 200 with exact ACAO; foreign origin
+  → 403. `/actuator/health` → 404. Search anon → 401; bad/expired token → 401 (after fix).
+* Public bundles: customer has only `https://npv-api.pario.ng/api/v1/`; admin likewise
+  plus axios's internal `http://localhost` fallback (not config, not used by the browser).
+* Internal: DNS+TCP+HTTP from caller containers verified earlier (see HISTORY); search→ES
+  over TLS verifies against the pinned CA `/run/npv/elasticsearch-ca.crt`, 401 without creds.
+* Exposure: only 22/80/443 listen publicly; app ports are bound to 127.0.0.1.
 
-## Deployment state (release 45d877f)
+## Fixed this run
 
-* Operator steps 2–4 done 18:20 CET: 9 identities delivered; all app secrets seeded
-  (SMTP + Paystack test key supplied by operator); 8 config trees `ok`. Push done:
-  origin/dev = **2c9774e**. ES cert copy FAILED: the file is `server.crt`, not
-  `elasticsearch.crt` → fixed in bb7e4db (`install.sh es-cert` subcommand).
-* **Deployed** `NPV_RELEASE=45d877f deploy.sh <all except npv-search-service>`: 8 backends
-  + 2 SPAs running, 0 restarts, every backend logged `Started … in 56–107 s`, no ERROR /
-  UnknownHost / connection-refused at startup (DB connections OK). Peak load 18 during
-  startup; Paperclip stayed 200.
-* npv-search-service NOT started: its cert mount source is missing, and starting it would
-  make dockerd create a directory there. Start it after `es-cert`:
-  `NPV_RELEASE=45d877f deployment/application/deploy.sh npv-search-service`.
-* Verified on loopback (127.0.0.1:8490 gateway): `POST /api/v1/user/login` (unknown user)
-  → 404 "User not found" from user-service (gateway→user→MySQL path OK). CORS preflight:
-  npv-admin origin → 200 with exact ACAO; foreign origin → 403. property/subscription
-  routes reach document/management (app 500 on a non-numeric id: pre-existing error
-  mapping, type mismatch → 500 not 400). Search route → UnknownHost (not started, expected).
-* Internal DNS+TCP+HTTP from caller containers OK: user→auth:8590, user→notification:8596,
-  file/document→user:8592, document→notification, management→auth, gateway→file/document/
-  management/user (responses 403/500 come from the target apps, since actuator isn't exposed).
-* SPAs: 8480 `/`, `/login`, `/verify-certificate` and 8481 `/dashboard` → 200 text/html.
-* nginx templates differ from live vhosts only by the proxied `location /` + snippet
-  include; same certs and listeners.
+* `npv-search-service` returned an **empty 200** for a malformed or expired JWT (no
+  `@ExceptionHandler` advice, so `resolveException` resolved nothing). Fix: `@ResponseStatus(401)`
+  on `UnauthorizedUserException` + `JwtAuthenticationFilterTest` (3 tests; fail 3/3
+  without the fix). Search tests 25/25 pass (maven container, volume `npv-build-m2`).
 
-* **2026-12-09 ~21:10Z:** operator ran `install.sh es-cert` (ok, CN=elasticsearch, SHA-256
-  0E:9C:…:E2:12 — matches) and `install.sh nginx` (nginx -t ok, graceful reload, backup
-  `/opt/npv/releases/nginx-backup/20261209190958`); pushed origin/dev = **a88c4d0**.
-  npv-search-service started (`Started … in 62 s`, 0 restarts). **All 11 containers at
-  release 45d877f are live.**
+## Not verified / open
 
-## Public verification (2026-12-09 21:13Z, curl from the VPS)
+1. Authenticated journeys (customer signup/OTP/login, paid search, admin workflows, admin-vs-
+   customer separation with real tokens) need a test account or the operator signing up in a
+   browser. No browser automation was run; browser console/network checks are still human.
+2. Search→ES with app credentials is only proven by a clean startup and no errors, since no
+   authenticated search request has been made.
+3. Pre-existing management-service error mapping: type mismatch / unauthorized → 500
+   (e.g. `/subscription/user/me/entitlement` with a bad token → 500 internally). Out of scope.
+4. Google Maps browser key not supplied (`VITE_GOOGLE_MAPS_KEY`, D-063).
+5. Pre-existing image `npv/api-gateway:96ffbff-wip` left untouched.
 
-* TLS valid on all 3 hosts (Let's Encrypt; npv/npv-api expire 2027-03-06, npv-admin
-  2027-03-08); `certbot.timer` active. HTTP → 301 HTTPS on all 3.
-* npv.pario.ng `/`, `/login`, `/verify-certificate` → 200 text/html; npv-admin `/dashboard` → 200.
-  Served bundles: only API origin `https://npv-api.pario.ng` (admin's `http://localhost` is axios internal).
-* npv-api: `POST /api/v1/user/login` unknown user → 404 "User not found" (gateway→user→MySQL);
-  missing field → 400 validation. CORS preflight: npv / npv-admin origins → 200 exact ACAO;
-  foreign origin → 403. `/actuator/health` → 404 (blocked). Unauthenticated
-  `/api/v1/user/all` → 403, `/api/v1/files/1` → 403, `/api/v1/search/properties` → 401.
-* search → elasticsearch:9200: DNS + TCP ok; curl with the mounted pinned cert → verify=0, 401 (no creds).
-* Listening on non-loopback: only 22, 80, 443. Paperclip 200. Memory 6.2/11.9 GiB used.
+## Rollback
 
-## Known issues / not verified
-
-* Authenticated journeys (signup/OTP mail, login, property, subscription/Paystack test,
-  admin access separation) not exercised by the agent — operator chose to test via browser.
-* Pre-existing error mapping: missing `Authorization` header / bad path params on
-  property & subscription routes → 500 instead of 401/400 (app code, not deployment).
-* No browser automation available here: console/CORS/mixed-content seen only via HTTP + bundle checks.
-* `npv/api-gateway:96ffbff-wip` image of unknown origin left untouched.
-* Google Maps browser key not supplied (`VITE_GOOGLE_MAPS_KEY`, D-063 rotation open).
+* search fix: `NPV_RELEASE=45d877f deployment/application/deploy.sh --no-deps npv-search-service`.
+* nginx: `sudo deployment/application/operator/install.sh nginx-rollback` (503 maintenance).
+* App stop: `docker compose -p npv-app -f deployment/application/docker-compose.yml stop`
+  (no volumes; data on bind mounts under `/opt/npv/data`).
 
 ## Next action
 
-Operator browser test at https://npv.pario.ng (sign up → OTP → login) and admin login at
-https://npv-admin.pario.ng; fix whatever it surfaces. Push this checkpoint commit (agent has
-no push credential): `sudo -u paperclip git -C /home/paperclip/projects/npv push origin dev`.
-Rollback: `sudo deployment/application/operator/install.sh nginx-rollback`;
-`docker compose -p npv-app -f deployment/application/docker-compose.yml stop` (no volumes removed).
-Redeploy/upgrade: `NPV_RELEASE=<tag> deployment/application/deploy.sh [service…]`.
+Operator pushes dev, then supplies a test customer + admin account (or does a browser pass)
+so the authenticated journeys in item 1 can be verified.

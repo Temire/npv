@@ -192,3 +192,10 @@ Kept for traceability only — verify or discard on the new host.
   used for PR operations. None of this should be needed on Linux.
 * Paperclip supplies a temporary agent home; never assume a user-level agent
   config directory persists. Store durable project knowledge here in `.agent/`.
+* (PAR-1) Many backend sources use CRLF. Python `open()` in text mode silently rewrites
+  them to LF (whole-file diff); edit with `newline=''` or restore with `sed -i 's/$/\r/'`.
+* (PAR-1) npv-search-service has no `@ExceptionHandler` advice: anything its
+  `JwtAuthenticationFilter` passes to `handlerExceptionResolver` must carry
+  `@ResponseStatus`, or the client gets an empty HTTP 200. Other services have `ApiAdvice`.
+* (PAR-1) Single-service rollout without touching the rest:
+  `NPV_RELEASE=<rev> deployment/application/deploy.sh --no-deps <service>`.
