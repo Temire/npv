@@ -1,3 +1,13 @@
+# Archived handoff-note log
+
+ARCHIVED RETAINED DETAIL. This was the root `HANDOFF.md` log: one short
+wake-to-wake handoff note per run, PARAAAA-8 through PARAAAA-16. Every entry is a
+summary of the matching section of `.agent/tasks/checkpoint-log.md`, so prefer
+that file for detail and `.agent/HANDOVER.md` for the current briefing.
+Many early entries are stale by design (pending interaction ids, "PR #8 open",
+"active task PARAAAA-10"); treat only the last entries as near-current and verify
+anything load-bearing. Do not append to this file.
+
 # Handoff
 
 Read MEMORY.md then TASK_STATE.md. Active task is PARAAAA-10; PARAAAA-9 is closed

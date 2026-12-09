@@ -1,3 +1,13 @@
+# Archived execution checkpoint log
+
+ARCHIVED RETAINED DETAIL. This was the root `TASK_STATE.md` running checkpoint
+log (PARAAAA-8 through PARAAAA-16, 2026-11-28 to 2026-12-09). It is no longer the
+live checkpoint: the live one is `.agent/CHECKOUT.md`. Keep this file for exact
+evidence, counts, run ids and defect root causes; read `.agent/HISTORY.md` first
+for the consolidated narrative and come here only for a specific detail.
+Do not append to this file. Appended by encoding fix 2026-12-09: one Windows-1252
+en dash byte was converted to UTF-8; no content changed.
+
 # Task state
 
 Active: PARAAAA-11. PARAAAA-9 closed done 2026-12-02; see the final section.
@@ -273,7 +283,7 @@ correct remaining mismatches, resolve applicable lint, build, and present Board 
 - Verified disposition: in_review, owner retained; pending human-only/wake_assignee continuation dialog 6225d136-247f-4d39-bf51-f88ff88b97b6.
 
 ## PARAAAA-11 closeout/upgrade validation checkpoint 2026-12-03 (8eb8628b)
-- Board resume and request for final remaining list applied; checkout succeeded. Saved and read back current task document closeout-checklist with five bounded slices and readiness gates. Planning estimate 3–6 focused engineer-days is provisional, not calendar completion or provider usage.
+- Board resume and request for final remaining list applied; checkout succeeded. Saved and read back current task document closeout-checklist with five bounded slices and readiness gates. Planning estimate 3â€“6 focused engineer-days is provisional, not calendar completion or provider usage.
 - Added SubscriptionUpgradeTest (4 cases): unused allowance value excluding surcharge, exhausted allowance, cancelled plan and downgrade. Management suite now 28 tests passing (15+9+4); Maven exit 0. Evidence .local-run/paraaaa-11-upgrade-tests.log and surefire reports.
 - Restored customer/admin Vite and isolated QA Chrome (5174/5175/9222); no managed execution workspace. Fresh upgrade browser fixture passes all five checks with zero runtime exceptions. Fixed fixture handling of cancelled CDP interception IDs; first attempts hit startup/navigation failures, final rerun passed. Evidence .local-run/paraaaa-11-upgrade-ui-results.json. No provider success claimed.
 - Search/report integration gap confirmed: management allowance counters exist; no consumeSearch/consumeReport/entitlements calls found in search service/customer source. Persistence of result identity/report pairing and concurrency/retry-safe execution remain implementation work.
