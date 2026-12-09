@@ -82,6 +82,7 @@ it is dead weight, not a tenth service. Frontends run on 5174 (customer) and 517
   all NPV code changes, on every task. Every change is committed to `dev` and pushed to
   `origin/dev`, so GitHub, the clone and the deployed images stay congruent. A task is not
   finished while local `dev` is ahead of `origin/dev`. No feature branches unless the owner asks.
+  The agent pushes itself (owner directive): `git push https://github.com/Temire/npv.git dev:dev`.
 * Nine independent builds across six Spring Boot versions: any cross-cutting
   dependency has to work on 3.1.6 and 4.0.1, which is why the secrets layer uses
   core Spring only and why shared code is duplicated rather than modularised.
