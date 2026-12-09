@@ -20,4 +20,6 @@ public class CreateUserRequest {
     String password;
     @NotNull
     String fullName;
+    /** Administrator level for {@code POST /admins} (ADMIN or SUPER_ADMIN); null on sign-up. */
+    String role;
 }

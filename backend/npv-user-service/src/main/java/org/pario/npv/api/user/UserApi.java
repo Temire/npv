@@ -43,13 +43,15 @@ public class UserApi {
     }
 
     @PostMapping("/admin/create")
-    public ResponseEntity<RegistrationStepResponse> addAdmin(@Valid @RequestBody BasicInfoRequest basicInfo) {
-        return userService.addAdmin(basicInfo);
+    public ResponseEntity<RegistrationStepResponse> addAdmin(@Valid @RequestBody BasicInfoRequest basicInfo,
+            @RequestHeader("Authorization") String authorization) {
+        return userService.addAdmin(basicInfo, authorization);
     }
 
     @PutMapping("/manage-admin")
-    public ResponseEntity<AuthUser> manageAdmin(@RequestBody ManageUserRequest request) {
-        return userService.manageAdmin(request);
+    public ResponseEntity<AuthUser> manageAdmin(@RequestBody ManageUserRequest request,
+            @RequestHeader("Authorization") String authorization) {
+        return userService.manageAdmin(request, authorization);
     }
 
     @PutMapping("/update-admin-password/{id}")
@@ -112,8 +114,9 @@ public class UserApi {
     }
 
     @PutMapping("/manage")
-    public ResponseEntity<AuthUser> manage(@RequestBody ManageUserRequest request) {
-        return userService.manage(request);
+    public ResponseEntity<AuthUser> manage(@RequestBody ManageUserRequest request,
+            @RequestHeader("Authorization") String authorization) {
+        return userService.manage(request, authorization);
     }
 
     /**

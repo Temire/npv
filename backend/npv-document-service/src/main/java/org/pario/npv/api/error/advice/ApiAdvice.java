@@ -50,6 +50,20 @@ public class ApiAdvice {
         return ResponseEntity.status(status).body(new Response(String.valueOf(status.value()), message, errorList));
     }
 
+    /**
+     * A request without its token is unauthenticated (401), not a server fault (it was 500).
+     * Any other missing header is a malformed request (400).
+     */
+    @ExceptionHandler(org.springframework.web.bind.MissingRequestHeaderException.class)
+    public ResponseEntity<Response> handleMissingHeader(org.springframework.web.bind.MissingRequestHeaderException e) {
+        boolean token = "Authorization".equalsIgnoreCase(e.getHeaderName());
+        HttpStatus status = token ? HttpStatus.UNAUTHORIZED : HttpStatus.BAD_REQUEST;
+        String message = token ? "Authentication is required." : "Missing request header " + e.getHeaderName();
+        List<Error> errorList = new ArrayList<>();
+        errorList.add(new Error("Reason", message));
+        return ResponseEntity.status(status).body(new Response(String.valueOf(status.value()), message, errorList));
+    }
+
     @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
     public ResponseEntity<Response> handleResponseStatusException(
             org.springframework.web.server.ResponseStatusException e) {

@@ -4,6 +4,7 @@ public class RegisterUserDto {
     private String email;
     private String password;
     private String fullName;
+    private String role;
 
     public String getEmail() {
         return email;
@@ -32,11 +33,21 @@ public class RegisterUserDto {
         return this;
     }
 
+    /** Only read by {@code POST /admins}: ADMIN (default) or SUPER_ADMIN. Ignored on sign-up. */
+    public String getRole() {
+        return role;
+    }
+
+    public RegisterUserDto setRole(String role) {
+        this.role = role;
+        return this;
+    }
+
     @Override
     public String toString() {
         return "RegisterUserDto{" +
                 "email='" + email + '\'' +
-                ", password='" + password + '\'' +
+                ", role='" + role + '\'' +
                 ", fullName='" + fullName + '\'' +
                 '}';
     }

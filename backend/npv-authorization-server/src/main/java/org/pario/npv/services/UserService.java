@@ -36,10 +36,12 @@ public class UserService {
     }
 
     public User createAdministrator(RegisterUserDto input) {
-        Optional<Role> optionalRole = roleRepository.findByName(RoleEnum.ADMIN);
+        // Platform tokens know two administrator levels; every other staff role is ADMIN.
+        RoleEnum level = "SUPER_ADMIN".equals(input.getRole()) ? RoleEnum.SUPER_ADMIN : RoleEnum.ADMIN;
+        Optional<Role> optionalRole = roleRepository.findByName(level);
 
         if (optionalRole.isEmpty()) {
-            return null;
+            throw new IllegalStateException("Role " + level + " is not seeded");
         }
 
         var user = new User()

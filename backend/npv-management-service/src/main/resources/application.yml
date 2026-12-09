@@ -73,6 +73,9 @@ server:
 
 auth-service:
   url: ${AUTH_SERVICE_URL:http://localhost:8590}
+# Subscription ownership checks resolve the caller's customer id here.
+user-service:
+  url: ${USER_SERVICE_URL:http://localhost:8592}
 payment:
   base-url: https://api.paystack.co
   api-key: ${PAYMENT_API_KEY}

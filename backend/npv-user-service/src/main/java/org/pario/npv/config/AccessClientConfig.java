@@ -50,7 +50,11 @@ public class AccessClientConfig {
                     log.error("Error while calling endpoint with status code {}", response.getStatusCode());
                     var mediaType = response.getHeaders().getContentType();
                     var httpStatus = response.getStatusCode().value();
-                    assert mediaType != null;
+                    if (mediaType == null) {
+                        // e.g. a bare 403 from method security: there is no body to parse.
+                        throw new ApplicationException("The authorization server refused the request",
+                                String.valueOf(httpStatus), httpStatus);
+                    }
                     if (mediaType.equals(MediaType.TEXT_HTML) || mediaType.equals(MediaType.APPLICATION_OCTET_STREAM)) {
                         throw new ApplicationException("Auth Server Service is down", "91-80", httpStatus);
                     }

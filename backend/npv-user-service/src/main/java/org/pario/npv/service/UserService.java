@@ -231,14 +231,17 @@ public class UserService {
 
     private void requireOwnerOrPlatformAdmin(User user) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()) {
+        if (authentication == null || !authentication.isAuthenticated()
+                || authentication instanceof org.springframework.security.authentication.AnonymousAuthenticationToken) {
             throw new UserUnauthorizedException("Authentication is required");
         }
         boolean platformAdmin = authentication.getAuthorities().stream()
                 .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN")
                         || authority.getAuthority().equals("ROLE_SUPER_ADMIN"));
         if (!platformAdmin && !user.getEmail().equalsIgnoreCase(authentication.getName())) {
-            throw new UserUnauthorizedException("User profile access is not permitted");
+            // 403, not 401: the caller is signed in, just not allowed. A 401 here made the
+            // web apps end a valid session.
+            throw new org.springframework.security.access.AccessDeniedException("User profile access is not permitted");
         }
     }
     public ResponseEntity<LoginResponse> validateUser(LoginRequest request) {
@@ -307,13 +310,15 @@ public class UserService {
         return ResponseEntity.ok(AuthUser.of(updatedUser));
     }
 
-    public ResponseEntity<AuthUser> manage(ManageUserRequest request) {
+    @Transactional
+    public ResponseEntity<AuthUser> manage(ManageUserRequest request, String authorization) {
         var user = users.findById(request.getUserId())
                 .orElseThrow(() -> new UserNotFoundException("User not found"));
         var manageUserRequest = ManageRequest.builder().email(user.getEmail()).activeStatus(request.isActiveStatus()).build();
         var updatedUser = user.toBuilder().active(request.isActiveStatus()).build();
         users.save(updatedUser);
-        accessClient.manage(manageUserRequest);
+        // Transactional: a refused remote call rolls the local flag back, so the two stores agree.
+        accessClient.manage(manageUserRequest, authorization);
         return ResponseEntity.ok(AuthUser.of(updatedUser));
     }
 
@@ -418,7 +423,7 @@ public class UserService {
 
     ///ADMIN USER FUNCTIONS
 @Transactional
-    public ResponseEntity<RegistrationStepResponse> addAdmin(BasicInfoRequest basicInfo) {
+    public ResponseEntity<RegistrationStepResponse> addAdmin(BasicInfoRequest basicInfo, String authorization) {
         // Check if a user with the provided email or phone already exists
         if (users.existsByEmailOrPhone(basicInfo.getEmail(), basicInfo.getPhone())) {
             throw new UserAlreadyExistsException("User with the provided email or phone already exists");
@@ -448,18 +453,22 @@ public class UserService {
                 .email(basicInfo.getEmail())
                 .password(basicInfo.getPassword())
                 .fullName(fullName)
+                // The login token must carry an administrator role; /auth/signup would make
+                // it a customer (ROLE_USER) and every admin screen would refuse it.
+                .role(Role.SUPER_ADMIN.equals(role) ? "SUPER_ADMIN" : "ADMIN")
                 .build();
         // Save locally first: a constraint failure here then aborts before the
         // authorization server is called, and a failed remote call rolls this insert
         // back, so a failed sign-up never leaves an orphaned login behind.
         AdminUser savedUser = adminUsers.save(newUser);
-        var authUserResponse = accessClient.createUser(request);
+        // /admins requires SUPER_ADMIN: the caller's own token decides, not this service.
+        accessClient.createAdministrator(request, authorization);
 
         var response = RegistrationStepResponse.builder()
                 .step(RegistrationStatus.COMPLETED)
                 .nextStep(RegistrationStatus.COMPLETED)
                 .userId(savedUser.getId())
-                .email(authUserResponse.getEmail())
+                .email(savedUser.getEmail())
                 .message("SUCCESSFUL")
                 .build();
         try {
@@ -467,7 +476,7 @@ public class UserService {
             var email = EMail.builder()
                     .toEmail(request.getEmail())
                     .subject(welcomeSubject)
-                    .message(welcomeBody.formatted(authUserResponse.getFullName()))
+                    .message(welcomeBody.formatted(fullName))
                     .build();
             notificationClient.email(email);
         }catch(Exception ex){
@@ -541,16 +550,20 @@ public class UserService {
                 .build();
     }
 
-    public ResponseEntity<AuthUser> manageAdmin(ManageUserRequest request) {
+    @Transactional
+    public ResponseEntity<AuthUser> manageAdmin(ManageUserRequest request, String authorization) {
         var user = adminUsers.findById(request.getUserId())
                 .orElseThrow(() -> new UserNotFoundException("User not found"));
         var manageUserRequest = ManageRequest.builder().email(user.getEmail()).activeStatus(request.isActiveStatus()).build();
         var updatedUser = user.toBuilder().active(request.isActiveStatus()).build();
         adminUsers.save(updatedUser);
-        accessClient.manage(manageUserRequest);
+        accessClient.manage(manageUserRequest, authorization);
         return ResponseEntity.ok(AuthUser.of(updatedUser));
     }
 
+    // Transactional so a refused remote update (the authorization server only lets an
+    // account change its own password) cannot leave the two password stores out of step.
+    @Transactional
     public ResponseEntity<AuthUser> updateAdminUser(long id, UpdateAdminUser request) {
         var user = adminUsers.findById(id)
                 .orElseThrow(() -> new UserNotFoundException("User not found"));

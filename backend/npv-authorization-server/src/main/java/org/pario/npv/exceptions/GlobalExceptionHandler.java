@@ -30,6 +30,15 @@ public class GlobalExceptionHandler {
             return sessionDetail;
         }
 
+        if (exception instanceof org.springframework.dao.DataIntegrityViolationException) {
+            // Unique e-mail: an existing account is a conflict for the caller to report,
+            // not a server fault. Deliberately no constraint detail in the response.
+            ProblemDetail conflict = ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(409),
+                    "An account with this e-mail already exists");
+            conflict.setProperty("description", "Duplicate account");
+            return conflict;
+        }
+
         ProblemDetail errorDetail = null;
 
         // TODO send this stack trace to an observability tool

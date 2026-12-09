@@ -125,6 +125,7 @@ services:
     environment:
       <<: *secrets-env
       AUTH_SERVICE_URL: http://npv-authorization-server:8590
+      USER_SERVICE_URL: http://npv-user-service:8592
     volumes: ["/run/npv-secrets/backend/npv-management-service:/run/secrets/config:ro"]
     networks: [npv-app, npv-data, npv-edge]   # edge: Paystack API egress
 
