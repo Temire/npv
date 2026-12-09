@@ -28,3 +28,4 @@
 
 # Image build logs written by deployment/application/build.sh
 /.build-logs/
+__pycache__/
