@@ -992,3 +992,56 @@ correct remaining mismatches, resolve applicable lint, build, and present Board 
   deployment whose runtime account has no DDL rights - it should be none/validate, but
   that is an application config change outside this task's ask. Offsite backups remain
   deferred, so the encrypted archives and their age identity are both still on the VPS.
+
+## PARAAAA-16 runtime-account DDL privileges and PARAAAA-15 closure 2026-12-09
+- Board direction: close PARAAAA-15 and expand the apps' MySQL service account so the
+  DDL config works. Read the request precisely: the <schema>_rt accounts ALREADY held
+  SELECT/INSERT/UPDATE/DELETE/EXECUTE, so the literal "update privilege" was a no-op.
+  The real gap was the one named by "the DDL config on the apps" - five of the six DB
+  services run spring.jpa.hibernate.ddl-auto=update, which needs DDL rights.
+- This is the opposite of the PARAAAA-15 recommendation (move ddl-auto to
+  validate/none). The Board chose to keep the application config and widen the database
+  account instead; recorded in DECISIONS.md. No application file was changed.
+- BEFORE, proven in this run rather than assumed: CREATE TABLE as each of the six
+  runtime accounts was refused with ERROR 1142 CREATE command denied. 12/12 pre-change
+  checks behaved as expected. Evidence .local-run/paraaaa-16/probe-pre.sh output.
+- APPLIED: GRANT CREATE, ALTER, INDEX, REFERENCES ON <schema>.* TO '<schema>_rt'@'%'
+  for all six schemas, then FLUSH PRIVILEGES. The six *_mig accounts were not touched
+  and were re-verified unchanged (full DDL set including DROP).
+- Exactly four privileges, mapped to what ddl-auto=update emits: CREATE (new table or
+  sequence table), ALTER (ADD COLUMN / ADD CONSTRAINT), INDEX (CREATE INDEX, ADD
+  UNIQUE), REFERENCES (foreign keys). DROP and TRUNCATE withheld on purpose -
+  ddl-auto=update never drops, so withholding them costs nothing and keeps a
+  misconfiguration or a compromised service from destroying data. CREATE TEMPORARY
+  TABLES and LOCK TABLES also not granted; schema update does not use them.
+- AFTER, 54/54 checks, run AS each runtime account with the credentials the deployed
+  services actually use (/run/npv-secrets/backend/<service>/, read on the server, never
+  printed): CREATE TABLE x2, ALTER TABLE ADD COLUMN, CREATE INDEX, ADD CONSTRAINT
+  FOREIGN KEY and INSERT all succeed; DROP TABLE and TRUNCATE still refused.
+- Probe tables then removed with the admin account and the database proven back to its
+  exact PARAAAA-15 baseline: 0 probe tables left, counts 4/5/7/10/3/1 = 30, seeded rows
+  intact (3 roles, 2 subscription types, 2 subscriptions).
+- Consequence worth carrying forward: additive entity changes now self-apply at start-up,
+  but removals and renames still do NOT - Hibernate update leaves the old column and a
+  rename shows up as a second column. npv-user-service is the exception: it declares no
+  ddl-auto at all, so with a non-embedded datasource Hibernate does no DDL there and its
+  schema comes from Flyway. Flyway now has what it needs for additive migrations, but a
+  future migration containing a DROP will fail under the runtime account and must be run
+  through npv_user_service_mig.
+- Security note recorded, not a blocker: this narrows the PARAAAA-14 separation of duty.
+  A SQL-injection flaw or compromised service can now alter schema within its own
+  schema, not just read and write rows. Still confined to one schema, still cannot drop.
+- PARAAAA-15 deliverables re-verified still healthy this run: npv-mysql-tunnel enabled
+  and active with socat listening on 127.0.0.1:3306 only, ufw still 22/80/443 only,
+  npv-data-mysql-1 up and healthy. The two npv-user-service dirs under
+  /run/npv-secrets/backend are a harmless stale generation - every service has a stable
+  symlink to the current one, and both user-service dirs hold the same username, url and
+  password (identical SHA-256). Not a defect; do not "fix" it.
+- Operator file C:\Users\iremi\.npv\vps-mysql-access.md updated in place (sections 7 and
+  8 said "no CREATE and no ALTER", which this change made misleading). Edited without
+  printing its contents; ACL still owner-only. Durable record of the privilege change at
+  C:\Users\iremi\.npv\npv-privileges-20261209 (README.md plus reversible grant-ddl.sql).
+- PARAAAA-15 closed done. Its three deliverables were already complete and reported; its
+  one open recommendation is what this task resolved. Still open and in NO task: the app
+  services are not deployed on the VPS, the two OpenBao layouts are unreconciled, offsite
+  backups remain deferred by Board decision, and PR #9 to main is a Board action.

@@ -268,3 +268,18 @@ Harness gotchas that cost time: use audit-bash.cjs not audit.cjs for generated s
 (dash breaks on a long quoted string crossing its 8 KiB stdin boundary), never leave
 `docker exec -i` without a redirect in a script piped to the shell, and never call
 execFileSync while an ssh2 forward is pumping.
+
+Latest PARAAAA-16 2026-12-09: PARAAAA-15 is CLOSED (done) and the VPS MySQL runtime
+accounts now carry the DDL rights Hibernate needs. Read the final TASK_STATE.md section.
+Three things to carry forward: (1) the PARAAAA-15 rule "the runtime account has no
+CREATE/ALTER, so every entity change must be applied before the build ships" is now
+SUPERSEDED - <schema>_rt holds CREATE, ALTER, INDEX and REFERENCES, so additive changes
+self-apply under ddl-auto=update; but DROP and TRUNCATE are still withheld, so removals
+and renames do not apply and still need <schema>_mig. (2) ddl-auto was deliberately left
+at update on Board instruction - do not "fix" it to validate/none, that decision is
+recorded in DECISIONS.md. (3) npv-user-service declares no ddl-auto at all and gets its
+schema from Flyway, so a future migration with a DROP in it will fail under the runtime
+account. Evidence: 12/12 pre-change refusals, 54/54 post-change checks as each real
+runtime account, probe cleaned up and schemas back to 4/5/7/10/3/1 = 30 tables. The
+change is archived outside git at C:\Users\iremi\.npv\npv-privileges-20261209 with a
+reversible grant-ddl.sql. No application file was changed and nothing was pushed.

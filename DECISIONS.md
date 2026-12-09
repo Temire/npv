@@ -236,3 +236,15 @@
   SSH access rather than to knowing a database password; the firewall stays at 22/80/443.
   Docker cannot publish a host port for a container on an internal network, so the relay
   is the mechanism and the container IP is resolved per connection rather than pinned.
+
+- 2026-12-09 PARAAAA-16 The deployment runtime accounts (<schema>_rt) now hold CREATE,
+  ALTER, INDEX and REFERENCES on their own schema in addition to DML, so Hibernate
+  ddl-auto=update applies additive schema changes at service start-up. Reason: Board
+  direction was to keep the application's existing DDL config and let the database
+  accommodate it, rather than move ddl-auto to validate/none as PARAAAA-15 had proposed.
+  DROP and TRUNCATE are deliberately withheld: ddl-auto=update never drops, so the
+  accounts can add structure but can never destroy data, and a stray create-drop or a
+  compromised service still cannot delete a table. Removals and renames therefore remain
+  deliberate migrations through <schema>_mig. This supersedes the PARAAAA-15 statement
+  that a service can never create a missing table at deploy time. The literal "UPDATE
+  privilege" in the request was already held; the DDL rights were the real gap.
