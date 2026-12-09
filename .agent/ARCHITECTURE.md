@@ -160,12 +160,15 @@ container IP resolved per connection) — Docker cannot publish a host port for 
 container on an internal network, so this is the mechanism. Nightly encrypted
 backups with a verified restore; infrastructure idles at about 1.37 GiB.
 
-PLANNED, not built: the application deployment itself — compose/templating for
-the nine services, the two SPA builds behind nginx, Compose DNS names in place of
-`localhost` upstreams, Elasticsearch TLS and authentication (the current
-`ElasticSearchConfig` builds clients with neither), and blocking Actuator at
-nginx. `deployment/templates/application-compose.yml` on branch
-`infrastructure/paraaaa-14` is the starting point.
+Application deployment (PAR-1, 2026-12-09): built artifacts in
+`deployment/application/` on `dev` — compose project `npv-app` with networks
+`npv-app` (internal, service-to-service), `npv-edge` (loopback publishing and egress
+for SMTP/Paystack) and the external `npv-data`. Host bindings are loopback only:
+gateway 8490, cdn 8900, customer SPA 8480, admin SPA 8481. nginx proxies
+`npv.pario.ng`→8480, `npv-admin.pario.ng`→8481, `npv-api.pario.ng`→8490 with
+`/cdn/`→8900. The verified endpoint matrix and the operator/agent run order are in
+`deployment/application/README.md` (canonical; not duplicated here). Status of the
+live rollout: `.agent/CHECKOUT.md`.
 
 ## Architectural risks and constraints
 

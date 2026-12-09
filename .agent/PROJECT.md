@@ -97,10 +97,23 @@ Application: feature-complete against the supplied references, with Board visual
 acceptance recorded (2026-12-05) and extensive live verification on a local
 stack. Secrets architecture: phases 1–4 done and pushed; phase 5 deliberately not
 started. Infrastructure: VPS provisioned, TLS live on three domains, database
-schema applied. **The application itself is not deployed on the VPS** — that is
-the next large piece of work. See `.agent/HANDOVER.md` for the backlog.
+schema applied. Application deployment artifacts exist on `dev` (PAR-1); live rollout status is in
+`.agent/CHECKOUT.md`. See `.agent/HANDOVER.md` for the backlog.
 
 ## Essential commands
+
+VPS (Linux, verified PAR-1; no host JDK/Maven — everything runs in Docker):
+
+```
+deployment/application/build.sh [component...]          # images npv/<c>:<short-rev>
+NPV_RELEASE=<rev> deployment/application/deploy.sh       # compose project npv-app
+docker run --rm -v npv-build-m2:/root/.m2 -v "$PWD/backend/<m>":/src:ro \
+  maven:3.9-eclipse-temurin-21 sh -c "cp -r /src /tmp/m && cd /tmp/m && mvn -B test"
+```
+
+Root-only operator steps: `deployment/application/README.md`.
+
+Windows workstation (historical):
 
 Backend, per module (Windows host used so far; a fresh shell needs
 `JAVA_HOME=…/jdk-21`, and `backend/npv-document-service/.mvn/wrapper` is

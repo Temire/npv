@@ -372,6 +372,37 @@ cannot delete a table. Removals and renames therefore remain deliberate migratio
 through `<schema>_mig`. The literal "UPDATE privilege" in the request was already
 held; the DDL rights were the real gap.
 
+## VPS application deployment (PAR-1, 2026-12-09)
+
+* **D-094** SPAs are served by small `nginx-unprivileged` containers on loopback
+  (8480/8481) behind the host nginx, not as files under `/opt/npv/releases`.
+  Rationale: image-tag rollback and redeploys without root; only the one-time vhost
+  switch needs the operator. Alternative (static files, earlier contract note) needs
+  root on every release. Status: adopted.
+* **D-095** Signed file links are served at `https://npv-api.pario.ng/cdn/` (nginx →
+  cdn-service 8900) instead of the code default `cdn.pario.ng`, which has no DNS or
+  certificate. Only `/cdn/` is exposed; `/internal/` stays private. No
+  X-Frame-Options on that location because cdn-service sends CSP frame-ancestors for
+  the two SPA origins (admin PDF preview frames the link). Status: adopted.
+* **D-096** Service URLs become `${VAR:localhost-default}` placeholders; Compose
+  provides Docker DNS names. No Spring profile files, no service discovery. Keeps
+  local development unchanged. Status: adopted.
+* **D-097** Gateway CORS lists explicit origins (`NPV_CORS_ALLOWED_ORIGINS`); the
+  `@CrossOrigin("*")` on `UserApi` is removed so the gateway is the single CORS
+  authority. Safe because the SPAs use bearer tokens with `withCredentials: false`.
+  Status: adopted.
+* **D-098** Search service reads `spring.elasticsearch.*` (the VPS config tree's
+  names) and trusts the node's self-signed certificate via
+  `npv.elasticsearch.ca-certificate`; host name verification stays on. Its RestClient
+  is a bean so Boot's own client and health check use it. Status: adopted.
+* **D-099** File-service multipart limits 20 MB/file, 25 MB/request (Spring default
+  was 1 MB), matching nginx `client_max_body_size 25m`. Status: adopted, deployment env.
+* **D-100** Application secrets are seeded into the existing VPS layout
+  (`secret/npv/staging/backend/<svc>`, keys = Spring property names), never
+  overwriting existing keys; generated where the value is ours to choose, asked for
+  SMTP and the Paystack **test** key. The local-dev `npv` mount layout is left as is
+  for development. Status: adopted, awaiting operator run.
+
 ## Open decisions (recorded, not taken)
 
 * The one-time search allowance cap, bundling, and final upgrade/cancellation
@@ -382,7 +413,5 @@ held; the DDL rights were the real gap.
   both on the VPS.
 * The five secrets-audit decisions listed at the end of
   `findings/secrets-externalization-audit.md`.
-* Reconciling the local-dev and VPS OpenBao mount layouts — deployment work, in
-  no task.
 * Brand name: "My Property Vault" was raised by the client and never confirmed;
   code and templates say "Nigeria Property Vault".
