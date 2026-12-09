@@ -78,8 +78,14 @@ Run order, endpoint matrix and rollback: `deployment/application/README.md`.
    — refresh identities, seed secrets (needs provisioner token, SMTP password,
    Paystack test key), materialize config trees, later switch nginx.
    Confirm the Elasticsearch certificate filename used by `install.sh secrets`.
-2. **Push:** no GitHub identity in agent runs; `7ec03c5` and memory commits are
-   local on `dev`. Needs a bound identity/deploy key, or the operator pushes.
+2. **Push:** deploy key `~paperclip/.ssh/npv_deploy_key` (ED25519, SHA256:nKcGTGGy…,
+   comment `pario-paperclip-npv`) authenticates to Temire/npv (verified 2026-12-09
+   with `ssh -i … -T github-npv`), but agent runs can't use it: the runtime sets
+   `core.sshCommand=ssh -F /dev/null -o IdentityFile=none`, and `$HOME` is a temp dir.
+   Do not bypass that. Operator pushes with `sudo -u paperclip git -C
+   /home/paperclip/projects/npv push origin dev`. Write access is unconfirmed; GitHub
+   deploy keys can't be edited, so re-add with "Allow write access" if refused.
+   Fallback approved 2026-12-09: squashed push via the connected GitHub account (new hashes).
 3. Pre-existing image `npv/api-gateway:96ffbff-wip` (rev not in repo, compose
    project "application") — left untouched; origin unknown.
 4. Google Maps browser key not supplied → maps render without a key until

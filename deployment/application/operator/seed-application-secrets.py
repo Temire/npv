@@ -13,7 +13,8 @@ which is what /opt/npv/scripts/secrets/service-configtree.py materializes.
   command line. Paystack must be a TEST secret key (sk_test_...).
 
 Token: a provisioner token with write on secret/npv/staging/backend/* (see
-/opt/npv/scripts/provision/refresh-provisioner-token.py). Read via getpass.
+/opt/npv/scripts/provision/refresh-provisioner-token.py). Read from TOKEN_FILE, which
+npv-provisioner-token.timer keeps fresh; prompted for via getpass only if that file is absent.
 """
 import base64
 import getpass
@@ -27,6 +28,7 @@ import urllib.request
 BAO = 'https://127.0.0.1:8200/v1/'
 CA = '/opt/npv/configuration/tls/openbao/server.crt'
 PATH = 'secret/data/npv/staging/backend/'
+TOKEN_FILE = '/run/npv-secrets/provisioner.token'
 
 JWT = 'security.jwt.secret-key'
 # property -> (shared group, generator). generator None = ask the operator.
@@ -54,7 +56,13 @@ def generate(group):
 
 
 def main():
-    token = getpass.getpass('OpenBao provisioner token: ').strip()
+    try:
+        with open(TOKEN_FILE) as f:
+            token = f.read().strip()
+    except FileNotFoundError:
+        token = ''
+    if not token:
+        token = getpass.getpass('OpenBao provisioner token: ').strip()
     ctx = ssl.create_default_context(cafile=CA)
 
     def call(path, body=None, method=None):

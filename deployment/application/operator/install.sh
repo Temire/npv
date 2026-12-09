@@ -33,7 +33,8 @@ secrets() {
   done
   # The search service trusts the Elasticsearch node certificate (public, not secret).
   install -m 0644 /opt/npv/configuration/tls/elasticsearch/elasticsearch.crt /opt/npv/releases/elasticsearch-ca.crt \
-    || { echo "FAIL copy Elasticsearch certificate (check file name under /opt/npv/configuration/tls/elasticsearch)"; failed=1; }
+    || { echo "FAIL copy Elasticsearch certificate; files present (names only):"
+         ls /opt/npv/configuration/tls/elasticsearch; failed=1; }
   return $failed
 }
 
