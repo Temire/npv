@@ -10,7 +10,9 @@ identifiers belong to the previous instance). Current state only; history is in
 
 * Branch `dev`. PAR-1 source baseline 69bcd9b. origin/dev = **2ff6128** (operator pushed after
   running the bootstrap: three `ok` lines). Local ahead: f3fa7da (sign-up fix), 193d1ca
-  (.gitignore) and this checkpoint, **push pending**.
+  (.gitignore), b4e89ed and the SOP checkpoint, **push pending** (verified via GitHub API
+  2026-12-09 22:05Z: origin/dev still 2ff6128; the operator's last push did not land).
+* SOP: all NPV work on `dev`, always pushed to `origin/dev` (PROJECT.md Constraints).
 * Push from agent runs fails: the Paperclip git wrapper forces HTTPS and there is no managed
   GitHub identity. Read-only fetch: `git fetch https://github.com/Temire/npv.git
   +dev:refs/remotes/origin/dev`. Operator: `sudo -u paperclip git -C /home/paperclip/projects/npv push origin dev`.
@@ -117,7 +119,7 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
 
 ## Next action
 
-Operator: `sudo python3 /home/paperclip/projects/npv/deployment/application/operator/remove-orphan-signup.py`
-(the test email), push dev, then retry the browser pass: customer sign-up/OTP/login, admin login,
+Orphan login removed (operator, 22:02Z). Operator: push dev (origin/dev must reach this
+checkpoint), then retry the browser pass: customer sign-up/OTP/login, admin login,
 customer refused by admin. Follow-ups: `@Profile("local")` on auth `AdminSeeder`; drop
 `cascade = REMOVE` on auth `User.role`.
