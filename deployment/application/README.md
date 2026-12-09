@@ -39,6 +39,7 @@ source default stays `localhost` so local development is unchanged.
 | 5 | agent | `NPV_RELEASE=<rev> deployment/application/deploy.sh`, then check logs and internal connectivity |
 | 6 | operator | `sudo deployment/application/operator/install.sh nginx` (backs up vhosts, `nginx -t`, graceful reload) |
 | 7 | agent | public verification (TLS, routing, CORS, journeys) |
+| 8 | operator | `sudo python3 deployment/application/operator/bootstrap-super-admin.py` (first SUPER_ADMIN; prompts email, names, hidden password; writes `admin_users` + auth `users`; locks the public seed account `super.admin@email.com`; re-run resets that admin) |
 
 Migrations `V20261207100000` (document) and `V20261207210000` (notification) each add one
 nullable column. Both services run `ddl-auto: update` and the runtime accounts hold ALTER

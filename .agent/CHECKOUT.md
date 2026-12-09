@@ -2,14 +2,14 @@
 
 Project: NPV (Nigeria Property Vault), repository `github.com/Temire/npv`,
 workspace `/home/paperclip/projects/npv` on the VPS itself.
-Last checkpoint: 2026-12-09 ~21:25Z, **PAR-1** (VPS-hosted Paperclip; the old PARAAAA-*
+Last checkpoint: 2026-12-09 ~21:50Z, **PAR-1** (VPS-hosted Paperclip; the old PARAAAA-*
 identifiers belong to the previous instance). Current state only; history is in
 `.agent/HISTORY.md` and `.agent/tasks/checkpoint-log.md`.
 
 ## Repository and revision
 
-* Branch `dev`. PAR-1 source baseline 69bcd9b. origin/dev = **e6f1d49** (search fix, pushed
-  by the operator); local is ahead only by this memory commit, **push pending**.
+* Branch `dev`. PAR-1 source baseline 69bcd9b. origin/dev = **e6f1d49** (pushed by the operator);
+  local is ahead by 40d2a1f (memory) and the super-admin bootstrap commit, **push pending**.
 * Push from agent runs fails: the Paperclip git wrapper forces HTTPS and there is no managed
   GitHub identity. Read-only fetch: `git fetch https://github.com/Temire/npv.git
   +dev:refs/remotes/origin/dev`. Operator: `sudo -u paperclip git -C /home/paperclip/projects/npv push origin dev`.
@@ -67,6 +67,18 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
   on `UnauthorizedUserException` + `JwtAuthenticationFilterTest` (3 tests; fail 3/3
   without the fix). Search tests 25/25 pass (maven container, volume `npv-build-m2`).
 
+## No admin account on the live stack (found 21:28Z)
+
+* Operator admin login → 404 "User not found". Cause: `LocalSuperAdminSeeder` (user-service)
+  is `@Profile("local")`, so prod `admin_users` is empty. The auth-server `AdminSeeder` has
+  **no** profile guard and seeds `super.admin@email.com` / public password `123456` as SUPER_ADMIN
+  in `npv_authorization_server.users` (not publicly reachable: the gateway has no auth-server route,
+  and admin login also needs an `admin_users` row).
+* Fix: `operator/bootstrap-super-admin.py` (root; README step 8). Tested against a throwaway
+  `mysql:8.4.13` container (`--network none`): insert, idempotent re-run, quote in name, seed
+  account locked. **Not yet run on the live DB.**
+* Follow-up (not done, needs auth-server rebuild): add `@Profile("local")` to `AdminSeeder`.
+
 ## Not verified / open
 
 1. Authenticated journeys (customer signup/OTP/login, paid search, admin workflows, admin-vs-
@@ -88,5 +100,5 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
 
 ## Next action
 
-Operator pushes dev, then supplies a test customer + admin account (or does a browser pass)
-so the authenticated journeys in item 1 can be verified.
+Operator runs `sudo python3 deployment/application/operator/bootstrap-super-admin.py`, pushes
+dev, then does the browser pass (admin login, customer signup/OTP/login, customer refused by admin).
