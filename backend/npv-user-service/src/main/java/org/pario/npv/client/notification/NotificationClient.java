@@ -11,7 +11,7 @@ import org.springframework.web.service.annotation.PostExchange;
 /*
  * Created by Temire - 04/07/2024 (21:11)
  */
-@HttpExchange(url = "", accept = MediaType.APPLICATION_JSON_VALUE, contentType = MediaType.APPLICATION_JSON_VALUE)
+@HttpExchange(url = "/api/v1/notifications", accept = MediaType.APPLICATION_JSON_VALUE, contentType = MediaType.APPLICATION_JSON_VALUE)
 public interface NotificationClient {
 
     @PostExchange(value = "/send-email")

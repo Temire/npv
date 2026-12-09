@@ -5,7 +5,10 @@ export const getAxiosInstance = (baseUrl: string) => {
   const instance = axios.create({ baseURL: baseUrl, withCredentials: false, headers: { "Content-Type": "application/json" } });
   instance.interceptors.request.use(async config => {
     // Public sign-in/recovery calls must remain usable after a session has ended.
-    const publicRequest = /\/(login|registration|recovery)(\/|$)/.test("/" + config.url);
+    // Only registration step 1 (account creation) is anonymous: the KYC steps
+    // (registration/step2, registration/complete) run after sign-in and the user
+    // service only accepts them from the profile's owner, so they need the token.
+    const publicRequest = /\/(login|registration\/step1|recovery)(\/|$)/.test("/" + config.url);
     if (!publicRequest) {
       const hadSession = !!readSession();
       const token = await ensureSession();

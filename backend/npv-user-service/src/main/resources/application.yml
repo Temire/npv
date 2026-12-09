@@ -45,7 +45,7 @@ auth-service:
 notification-service:
   # The platform notification service owns OTP issuance/verification and email
   # delivery. This replaced the external motp.pythonanywhere.com provider.
-  url: ${NOTIFICATION_SERVICE_URL:http://localhost:8596}/api/v1/notifications
+  url: ${NOTIFICATION_SERVICE_URL:http://localhost:8596}
 
 security:
   jwt:
