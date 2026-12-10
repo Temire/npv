@@ -36,11 +36,13 @@ import ForgotPassword from "../pages/auth/forgot-password/forgot-password";
 import VerifyEmail from "../pages/auth/forgot-password/verify-email";
 import SetNewPassword from "../pages/auth/forgot-password/set-new";
 import ChoosePlan from "../pages/auth/chooose-plan";
-import PersonalDetails from "../pages/auth/register/registration-step2";
-// import CompleteRegistration from "../pages/auth/registration-step3";
 import { Login } from "../pages/auth/login/login";
 import { SignUp } from "../pages/auth/register/signup";
-import { CompleteRegistration } from "../pages/auth/complete-registration/complete-registration";
+import {
+  AddressDetailsPage,
+  CompleteRegistration,
+  IdentityDetailsPage
+} from "../pages/auth/complete-registration/complete-registration";
 import { RouteGuard } from "../utils";
 import ViewAsset from "../pages/dashboard/assets/view-asset/view-asset";
 import ResubmitDocuments from "../pages/dashboard/assets/resubmit-documents/resubmit-documents";
@@ -77,9 +79,9 @@ const MainRoutes = () => {
 
           <Route
             path={REG_PERSONAL_DETAILS_URL}
-            element={<PersonalDetails />}
+            element={<IdentityDetailsPage />}
           />
-          <Route path={REG_COMPLETE_URL} element={<CompleteRegistration />} />
+          <Route path={REG_COMPLETE_URL} element={<AddressDetailsPage />} />
 
           <Route path={CHOOSE_PLAN_URL} element={<ChoosePlan />} />
 

@@ -5,15 +5,15 @@ import * as Yup from "yup";
 import { Button, IconButton } from "@mui/material";
 import { IoCloseCircle } from "react-icons/io5";
 import { MdOutlineFileUpload } from "react-icons/md";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
 import { NpvSelect, NpvInput, NpvButton } from "../../../../components";
 import { NpvDialog } from "../../../../components/dialog/npv-dialog";
 import { idTypes } from "../../../../config/data";
-import { useUser, useAuth } from "../../../../context";
+import { useUser } from "../../../../context";
 import { userRegistrationStep2, uploadFile } from "../../../../services";
-import { DASHBOARD_URL } from "../../../../utils/routes.url";
+import { REG_COMPLETE_URL } from "../../../../utils/routes.url";
 
 interface IUserId {
   userId?: number;
@@ -35,10 +35,11 @@ const validationSchema = Yup.object().shape({
   fileUrl: Yup.string().required("File is required")
 });
 
-export const PersonalDetails = ({ handleNext }: { handleNext: any }) => {
+/** KYC step 1: identification only. Shown by KycStepGate while the status is STEP_1. */
+export const PersonalDetails = () => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { user, setUser } = useUser();
-  const { isLoggedIn } = useAuth();
   const documentRef = React.useRef<any>(null);
 
   const [openImageDialog, setOpenImageDialog] = React.useState(false);
@@ -58,20 +59,15 @@ export const PersonalDetails = ({ handleNext }: { handleNext: any }) => {
     document: null
   });
 
-  React.useEffect(() => {
-    if (isLoggedIn && user?.registrationStatus == "COMPLETED") {
-      navigate(DASHBOARD_URL);
-    }
-  }, [isLoggedIn, navigate, user?.registrationStatus]);
-
   const onUserIdInfoRegistration = useMutation({
     mutationKey: ["userIdInfo"],
     mutationFn: userRegistrationStep2,
     onSuccess(data) {
       toast.success("Identity documents added successfully!");
-      setUser({ ...user, registrationStatus: data?.nextStep });
-
-      handleNext();
+      // data.step is the stored status (STEP_2); nextStep (LAST_STEP) is not a status.
+      setUser({ ...user, registrationStatus: data?.step ?? "STEP_2" });
+      void queryClient.invalidateQueries({ queryKey: ["userDetails"] });
+      navigate(REG_COMPLETE_URL, { replace: true });
     },
     onError(error: any) {
       toast.error(error?.response?.data?.responseMessage);
@@ -102,6 +98,7 @@ export const PersonalDetails = ({ handleNext }: { handleNext: any }) => {
   const handleUserIdInfoRegistration = (values: any) => {
     onUserIdInfoRegistration.mutate({
       ...values,
+      userId: user?.id,
       fileUrl: uploadedFile?.fileUrl
     });
   };
@@ -147,8 +144,8 @@ export const PersonalDetails = ({ handleNext }: { handleNext: any }) => {
                   Personal Details
                 </h2>
                 <p className="font-normal text-[#313131] text-[12px] lg:text-[16px] mb-10">
-                  Let's get you all set up so you can access your personal
-                  account.
+                  Step 1 of 2: add the identification document for your
+                  account. Your address comes next.
                 </p>
 
                 <div className="flex flex-col gap-4">

@@ -1,5 +1,6 @@
 ﻿import { Outlet, Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth, useUser } from "../../context";
+import { kycPathFor } from "../../pages/auth/complete-registration/kyc-path";
 import { navRoutes } from "../../utils/navigator.data";
 import logo from "../../assets/logo-colored.png";
 
@@ -10,7 +11,7 @@ export const Dashboardlayout = () => {
   const navigate = useNavigate();
   const complete = user?.registrationStatus === "COMPLETED";
   const personal = user?.registrationStatus === "STEP_1";
-  const setupPath = personal ? "/auth/register/user-details" : "/auth/register/complete";
+  const setupPath = kycPathFor(user?.registrationStatus);
   const icons = ["▦", "▤", "⌕", "⚙", "?", "↗"];
   const initials = user?.fullName?.split(/\s+/).slice(0, 2).map(name => name[0]).join("") || "";
   const hour = new Date().getHours();

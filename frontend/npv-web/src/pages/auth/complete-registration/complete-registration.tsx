@@ -1,58 +1,18 @@
-import { Stepper, Step, StepLabel } from "@mui/material";
-import * as React from "react";
-import { PersonalDetails } from "./components/personal-details";
-import { useNavigate } from "react-router-dom";
-import { useAuth, useUser } from "../../../context";
-import { DASHBOARD_URL } from "../../../utils/routes.url";
-import { AddressDetails } from "./components";
+import { AddressDetails, PersonalDetails } from "./components";
+import { KycStepGate } from "./kyc-flow";
 
-const steps = ["Personal details", "Address details"];
+export { CompleteRegistration } from "./kyc-flow";
 
-export const CompleteRegistration = () => {
-  const navigate = useNavigate();
-  const { user } = useUser();
-  const { isLoggedIn } = useAuth();
-  const [activeStep, setActiveStep] = React.useState(0);
+/** Standalone identity form (KYC step 1). */
+export const IdentityDetailsPage = () => (
+  <KycStepGate step="identity">
+    <PersonalDetails />
+  </KycStepGate>
+);
 
-  React.useEffect(() => {
-    if (isLoggedIn && user?.registrationStatus == "COMPLETED") {
-      navigate(DASHBOARD_URL);
-    }
-  }, [isLoggedIn, navigate, user?.registrationStatus]);
-
-  const handleNext = () => {
-    setActiveStep((prevActiveStep) => prevActiveStep + 1);
-  };
-
-  return (
-    <section>
-      <div className="w-full max-w-[600px] mx-auto">
-        <Stepper activeStep={activeStep} alternativeLabel>
-          {steps.map((label) => (
-            <Step key={label}>
-              <StepLabel>{label}</StepLabel>
-            </Step>
-          ))}
-        </Stepper>
-      </div>
-
-      <section className="auth-form-page">
-        {activeStep === 0 && (
-          <>
-            <PersonalDetails handleNext={handleNext} />
-            {/* <PropertyDetails
-              handleNext={handleNext}
-              propertyData={propertyData}
-              setPropertyData={setPropertyData}
-            /> */}
-          </>
-        )}
-        {activeStep === 1 && (
-          <>
-            <AddressDetails/>
-          </>
-        )}
-      </section>
-    </section>
-  );
-};
+/** Standalone address form (KYC step 2). */
+export const AddressDetailsPage = () => (
+  <KycStepGate step="address">
+    <AddressDetails />
+  </KycStepGate>
+);

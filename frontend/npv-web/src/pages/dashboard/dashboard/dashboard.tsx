@@ -2,6 +2,7 @@
 import { Link } from "react-router-dom";
 import { getMySearchStatistics, fetchUsersProperties } from "../../../services";
 import { useUser } from "../../../context";
+import { kycPathFor } from "../../auth/complete-registration/kyc-path";
 import { PageTitle } from "../../../components";
 
 const Dashboard = () => {
@@ -11,7 +12,7 @@ const Dashboard = () => {
   const count = Array.isArray(searches.data) ? searches.data.reduce((sum:number,item:{searchCount?:number}) => sum + Number(item.searchCount ?? 0),0) : 0;
   const complete = user?.registrationStatus === "COMPLETED";
   const personal = user?.registrationStatus !== "STEP_1";
-  const setupPath = personal ? "/auth/register/complete" : "/auth/register/user-details";
+  const setupPath = kycPathFor(user?.registrationStatus);
   return <>
     <PageTitle title="Dashboard" subtitle="Your property vault at a glance." />
     <div className="stat-grid">
