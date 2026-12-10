@@ -1,5 +1,7 @@
 # PROJECT — NPV (Nigeria Property Vault)
 
+Project identifier: `4e16c44b-f1e3-4108-ab0e-4ee06bbdfd43`. Repository: `https://github.com/Temire/npv`.
+
 Primary orientation document. Read this, then `.agent/CHECKOUT.md`. During the
 VPS migration also read `.agent/HANDOVER.md`. Everything else in `.agent/` is
 retrieved only when it is relevant.
