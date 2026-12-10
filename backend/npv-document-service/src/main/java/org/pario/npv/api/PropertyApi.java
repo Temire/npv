@@ -352,6 +352,28 @@ public class PropertyApi {
         return ResponseEntity.ok(certificateContentService.byPropertyId(propertyId));
     }
 
+    /**
+     * The certificate of submission as a PDF on the base design template (PAR-4): the same
+     * statement, documents and stamp code as {@code /certificate/content/property/{propertyId}},
+     * with the stamp code also printed as a barcode. Owner or admin only, like the content.
+     */
+    @GetMapping(value = "/certificate/pdf/property/{propertyId}", produces = org.springframework.http.MediaType.APPLICATION_PDF_VALUE)
+    public ResponseEntity<byte[]> getCertificatePdf(
+            @PathVariable Long propertyId, Authentication authentication,
+            @RequestHeader("Authorization") String authorization) {
+        PropertyAsset asset = propertyAssets.findById(propertyId)
+                .orElseThrow(() -> new ItemNotFoundException("No asset found with that id!!"));
+        requireOwnerOrAdmin(asset.getUserId(), authentication, authorization);
+        byte[] pdf = certificateContentService.pdfByPropertyId(propertyId);
+        return ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
+                        org.springframework.http.ContentDisposition.attachment()
+                                .filename("certificate-of-submission-" + propertyId + ".pdf").build().toString())
+                .header(org.springframework.http.HttpHeaders.CACHE_CONTROL, "no-store")
+                .body(pdf);
+    }
+
     @GetMapping("/property/certificate/{propertyId}")
     public ResponseEntity<Certificate> findCertificateByPropertyId(
             @PathVariable Long propertyId, Authentication authentication, @RequestHeader("Authorization") String authorization) {

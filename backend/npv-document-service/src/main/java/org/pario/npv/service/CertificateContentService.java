@@ -64,6 +64,9 @@ public class CertificateContentService {
      */
     private final CertificateStampKeys stampKeys;
 
+    /** Draws the composed certificate onto the base design template. */
+    private final CertificatePdfRenderer pdfRenderer;
+
     /** Where a certificate holder is told to go to have it checked. */
     @Value("${certificate.verification-url:http://localhost:5174/verify-certificate}")
     private String verificationBaseUrl;
@@ -74,6 +77,14 @@ public class CertificateContentService {
                 .orElseThrow(() -> new ItemNotFoundException(
                         "No certificate of submission has been issued for that property"));
         return compose(certificate);
+    }
+
+    /**
+     * The certificate of submission for one approved property as a PDF, drawn from exactly the
+     * content {@link #byPropertyId} returns, so the download and the screen cannot disagree.
+     */
+    public byte[] pdfByPropertyId(long propertyId) {
+        return pdfRenderer.render(byPropertyId(propertyId));
     }
 
     /** The composed certificate for one certificate number. */

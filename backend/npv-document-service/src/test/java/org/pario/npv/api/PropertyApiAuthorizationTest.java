@@ -51,11 +51,14 @@ class PropertyApiAuthorizationTest {
     private Certificates certificates;
     @Autowired
     private Documents documents;
+    @Autowired
+    private org.pario.npv.service.CertificateContentService certificateContentService;
 
     @AfterEach
     void clearSecurityContext() {
         SecurityContextHolder.clearContext();
-        org.mockito.Mockito.clearInvocations(propertyService, userServiceClient, propertyAssets, certificates, documents);
+        org.mockito.Mockito.clearInvocations(propertyService, userServiceClient, propertyAssets, certificates, documents,
+                certificateContentService);
     }
 
     @Test
@@ -139,6 +142,31 @@ class PropertyApiAuthorizationTest {
         assertThrows(AccessDeniedException.class, () -> propertyApi.findCertificateById(9L,
                 SecurityContextHolder.getContext().getAuthentication(), "Bearer test"));
         verify(propertyService, never()).findCertificateById(9L);
+    }
+
+    @Test
+    void certificatePdfIsOwnerScopedAndServedAsAnAttachment() {
+        when(propertyAssets.findById(12L)).thenReturn(Optional.of(property(12L, 42L, ApprovalStatus.APPROVED)));
+        when(userServiceClient.getUserByEmail("intruder@example.com", "Bearer test"))
+                .thenReturn(User.builder().id(77L).email("intruder@example.com").build());
+        when(userServiceClient.getUserByEmail("owner@example.com", "Bearer test"))
+                .thenReturn(User.builder().id(42L).email("owner@example.com").build());
+        when(certificateContentService.pdfByPropertyId(12L)).thenReturn(new byte[]{'%', 'P', 'D', 'F'});
+
+        authenticateAs("ROLE_USER", "intruder@example.com");
+        assertThrows(AccessDeniedException.class, () -> propertyApi.getCertificatePdf(12L,
+                SecurityContextHolder.getContext().getAuthentication(), "Bearer test"));
+        verify(certificateContentService, never()).pdfByPropertyId(12L);
+        assertThrows(AccessDeniedException.class, () -> propertyApi.getCertificatePdf(12L, null, null));
+
+        authenticateAs("ROLE_USER", "owner@example.com");
+        var response = propertyApi.getCertificatePdf(12L,
+                SecurityContextHolder.getContext().getAuthentication(), "Bearer test");
+        org.junit.jupiter.api.Assertions.assertEquals(org.springframework.http.MediaType.APPLICATION_PDF,
+                response.getHeaders().getContentType());
+        org.junit.jupiter.api.Assertions.assertTrue(response.getHeaders()
+                .getFirst(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION)
+                .startsWith("attachment; filename=\"certificate-of-submission-12.pdf\""));
     }
 
     @Test

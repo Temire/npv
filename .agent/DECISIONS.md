@@ -132,6 +132,27 @@ downgraded to a digest anyone could reproduce. The public certificate check
 confirms claimant, date and stamp only: a certificate number must not become a
 way to read the register.
 
+* **D-101** (2026-12-10, PAR-4) **The certificate of submission is a server-drawn PDF on the
+  base design template.** Spec: `product-docs/user-feedback.md` ("CERTIFICATE OF SUBMISSION" email
+  text; `Sample Certificate.pdf` is a CAC certificate used as a look-and-feel pseudo-sample).
+  Design: `CERTIFICATE UPDATE.png` (PAR-4 attachment). Before: the web app printed a PNG with
+  placeholder wording baked in ("survey number (#)", "(Owner/Agent/Lawyer)") and overlaid fields
+  via the browser print dialog, so output varied by browser and the placeholders were printed.
+  Now: document-service `CertificatePdfRenderer` (PDFBox 3.0.3, Apache-2.0; fonts Old Standard TT,
+  Lobster Two, Lato under SIL OFL, embedded, GSUB off so text extracts correctly) draws page 1 as
+  the design and page 2+ as the specified schedule (unique number, documents submitted, signatory,
+  stamp code + Code 39 barcode, verify URL). Endpoint **added**, nothing changed:
+  `GET /api/v1/property/certificate/pdf/property/{propertyId}` (owner or admin, `application/pdf`,
+  attachment, no-store). The HMAC stamp code, its keyring, `/certificate/content/...` and
+  `/certificate/verify/{no}` are unchanged, so every printed code still verifies. Wording is
+  taken from `CertificateContentService`, so the PDF never asserts a field the system does not
+  hold. Brand line is configurable (`NPV_CERTIFICATE_BRAND_NAME`, default "Nigeria Property
+  Vault"); set "My Property Vault" to reproduce the attachment literally once the name is
+  confirmed. Kept from the design though stronger than "submission": "is hereby the certified
+  ownership of the listed property" — flagged to the CTO for legal review. Alternatives: HTML-to-PDF
+  (heavier dependency, headless browser) or keeping client print (rejected: not one document).
+  Status: adopted.
+
 ## Payments
 
 **D-030 — Payment responsibility and open questions.** 2026-12-02, Board

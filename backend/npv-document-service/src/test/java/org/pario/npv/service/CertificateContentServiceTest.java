@@ -55,7 +55,8 @@ class CertificateContentServiceTest {
         // pre-versioning key set, this is exactly how the service is configured today.
         stampKeys = new CertificateStampKeys();
         stampKeys.setSigningKey("test-signing-key");
-        service = new CertificateContentService(certificates, propertyAssets, documents, stampKeys);
+        service = new CertificateContentService(certificates, propertyAssets, documents, stampKeys,
+                new CertificatePdfRenderer("Nigeria Property Vault"));
         ReflectionTestUtils.setField(service, "verificationBaseUrl", "https://portal.example/verify-certificate");
     }
 
@@ -111,6 +112,28 @@ class CertificateContentServiceTest {
         // The certificate number is also the unique title identification number on the document.
         assertEquals("NPV-20261203-AB12CD34", content.getCertificateNo());
         assertEquals("Nigeria Property Vault", content.getSignatory());
+    }
+
+    @Test
+    void thePdfIsDrawnFromTheSameComposedContent() throws Exception {
+        certificate();
+        asset();
+        submitted(DocumentType.SURVEY_PLAN);
+
+        byte[] pdf = service.pdfByPropertyId(42L);
+
+        try (var document = org.apache.pdfbox.Loader.loadPDF(pdf)) {
+            String text = new org.apache.pdfbox.text.PDFTextStripper().getText(document).replaceAll("\\s+", " ");
+            assertTrue(text.contains("the interest of Ada Obi in land located at 12 Allen Avenue"), text);
+            assertTrue(text.contains("Survey plan showing the land said to belong to Ada Obi"), text);
+            assertTrue(text.contains("Stamp code " + service.byPropertyId(42L).getVerificationCode()), text);
+        }
+    }
+
+    @Test
+    void noPdfForAPropertyWithoutACertificate() {
+        when(certificates.findByPropertyId(99L)).thenReturn(Optional.empty());
+        assertThrows(ItemNotFoundException.class, () -> service.pdfByPropertyId(99L));
     }
 
     @Test

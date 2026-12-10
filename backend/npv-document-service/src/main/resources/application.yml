@@ -67,6 +67,9 @@ certificate:
   active-signing-key-id: ${NPV_CERTIFICATE_ACTIVE_KEY_ID:}
   legacy-signing-key-id: v1
   verification-url: ${NPV_CERTIFICATE_VERIFICATION_URL:http://localhost:5174/verify-certificate}
+  # Brand printed on the certificate PDF title and signature block (PAR-4, D-101). The client's
+  # design reads "My Property Vault"; that name is not confirmed, so the code's name is the default.
+  brand-name: ${NPV_CERTIFICATE_BRAND_NAME:Nigeria Property Vault}
 
 # Approval is what makes a property searchable, so this service publishes it.
 search-service:
