@@ -143,8 +143,20 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
 * App stop: `docker compose -p npv-app -f deployment/application/docker-compose.yml stop`
   (no volumes; data on bind mounts under `/opt/npv/data`).
 
+## Uncommitted work found 2026-12-10 ~07:10Z (not mine to attribute)
+
+* `frontend/npv-web{,-admin}/src/components/inputs/pySelect/npvSelect.tsx` modified 06:57Z
+  (after the 05:55Z checkpoint): searchable `NpvSelect` (search box when > 5 options,
+  `ReactNode` labels). No task/comment records who asked for it. Left untouched: not
+  committed, not built, not deployed; no tsc/eslint run (host has no node_modules; builds
+  are containerised). Live images are unaffected (still 3573ad7 web/admin).
+* Live re-check 07:10Z: 11 `npv-app` containers up; npv/npv-admin 200, npv-api 404 on `/`
+  (expected), valid TLS; login `{}` → 400; CORS preflight from npv → 200; Paperclip 200.
+* This run had no GitHub credential, so this memory commit is local only, not pushed.
+
 ## Next action
 
+0. Owner: confirm whether the npvSelect change is wanted; if so, build+deploy web/admin.
 1. Operator browser pass after one hard reload (Ctrl+Shift+R): KYC identity → address
    (standalone forms, 77900a3/3573ad7) and the
    1144238 flows (open item 1).
