@@ -2,16 +2,14 @@
 
 Project: NPV (Nigeria Property Vault), repository `github.com/Temire/npv`,
 workspace `/home/paperclip/projects/npv` on the VPS itself.
-Last checkpoint: 2026-12-10 ~02:15Z, **PAR-1** (VPS-hosted Paperclip; the old PARAAAA-*
+Last checkpoint: 2026-12-10 ~03:00Z, **PAR-1** (VPS-hosted Paperclip; the old PARAAAA-*
 identifiers belong to the previous instance). Current state only; history is in
 `.agent/HISTORY.md` and `.agent/tasks/checkpoint-log.md`.
 
 ## Repository and revision
 
-* Branch `dev`, local HEAD **1144238** (+ this memory commit). origin/dev = **adf50e5**
-  (`git ls-remote` over HTTPS, 2026-12-10 02:12Z). Local is a clean fast-forward ahead by
-  e51dc3c, 1144238 and the checkpoint commit. **Push pending**: the 2026-12-10 run had no
-  injected GitHub identity ("No managed GitHub identity is available for this run").
+* Branch `dev`, source HEAD **77900a3** (KYC standalone forms) + this memory commit; both
+  pushed to origin/dev (verify with `git ls-remote`). 66f80fe was pushed earlier this run.
 * SOP: all NPV work on `dev`, always pushed to `origin/dev` (PROJECT.md Constraints).
 * Agents push themselves over HTTPS with the run's injected GitHub credential (the `github-npv`
   SSH alias does not resolve on this host): `git push https://github.com/Temire/npv.git dev:dev`,
@@ -47,8 +45,8 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
 
 ## Deployed (re-verified 2026-12-10 02:10Z)
 
-* Images: `npv/<svc>:1144238` for authorization-server, document, management, user, npv-web
-  (deployed ~23:10Z 12-09); `npv-search-service:e6f1d49`; all others `:45d877f`
+* Images: `npv/npv-web:77900a3` (deployed 2026-12-10 ~02:55Z); `npv/<svc>:1144238` for
+  authorization-server, document, management, user (deployed ~23:10Z 12-09); `npv-search-service:e6f1d49`; all others `:45d877f`
   (api-gateway, cdn, file, notification, npv-web-admin). Each matches its module source at 1144238.
 * 11 containers in compose project `npv-app`, all running, 0 restarts; infra (mysql, ES,
   openbao) healthy.
@@ -63,6 +61,19 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
 * Internal: DNS+TCP+HTTP from caller containers verified earlier (see HISTORY); search→ES
   over TLS with pinned CA. No ERROR lines in the last 3h except document-service (below).
 * Exposure: only 22/80/443 listen publicly; app ports are bound to 127.0.0.1.
+
+## 77900a3: KYC as two standalone forms (operator report 22:55Z)
+
+* Bug: after identity was saved (status STEP_2), every "Complete profile" link opened a
+  two-tab MUI stepper that always started on identity, so address needed identity again.
+* Fix (web only): `/auth/register/user-details` = identity form only, `/auth/register/complete`
+  = address form only, stepper removed. `KycStepGate` (complete-registration/kyc-flow.tsx)
+  redirects to the current step via `kycPathFor` (kyc-path.ts: STEP_1→identity,
+  STEP_2/LAST_STEP→address, COMPLETED→dashboard); `/complete-registration` routes the same
+  way. Client stores `step` (STEP_2), not `nextStep` (LAST_STEP); profile refetched per step;
+  userId read at submit (address form could send 0). Duplicate register/registration-step2/3
+  pages deleted. Verified: tsc+vite build, eslint 0 warnings, routes 200, bundle API URL.
+  Not verified: in-browser journey (no automation here).
 
 ## 1144238 / e51dc3c fixes (deployed, tests in commit messages)
 
@@ -103,8 +114,9 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
 
 ## Rollback
 
+* KYC forms: `NPV_RELEASE=1144238 deployment/application/deploy.sh --no-deps npv-web`.
 * 1144238 release: `NPV_RELEASE=45d877f deployment/application/deploy.sh --no-deps <svc>` for
-  npv-authorization-server, npv-document-service, npv-management-service, npv-web, and
+  npv-authorization-server, npv-document-service, npv-management-service, and
   `NPV_RELEASE=193d1ca … npv-user-service` (prior images still present locally).
 * sign-up fix: `NPV_RELEASE=45d877f deployment/application/deploy.sh --no-deps npv-user-service`
   (the widened column is harmless to the old image).
@@ -115,8 +127,8 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
 
 ## Next action
 
-1. Push `dev` to origin/dev once a run has a GitHub identity (commands above); verify with
-   `git ls-remote`.
-2. Operator browser pass on the 1144238 flows (open item 1).
+1. Operator browser pass: KYC identity → address (standalone forms, 77900a3) and the
+   1144238 flows (open item 1).
+2. Push every change to origin/dev at the end of each task (SOP).
 3. Follow-ups: `@Profile("local")` on auth `AdminSeeder`; drop `cascade = REMOVE` on auth
    `User.role`; document-service 404 mapping (open item 3).
