@@ -39,20 +39,19 @@ export const Login = () => {
 
   return (
     <section className="npv-login-card">
-      <div className="npv-login-heading"><span className="npv-auth-kicker">WELCOME BACK</span><h2>Sign in to your vault</h2><p>Access your property records and important documents.</p></div>
+      <div className="npv-login-heading"><h1>Sign in</h1><p className="auth-lede">Enter your email and password.</p></div>
       <Formik initialValues={initialValues} validationSchema={validationSchema} onSubmit={(values) => onLoginUser.mutate({ ...values, username: values.email })}>
         {({ handleBlur, handleSubmit, handleChange, values: { email, password, rememberMe } }) => (
           <form onSubmit={handleSubmit} className="npv-login-form">
             <NpvInput fullWidth label="Email address" type="email" name="email" placeholder="you@example.com" value={email} onChange={handleChange} onBlur={handleBlur} autoComplete="username" />
             <NpvInput fullWidth label="Password" type={showPassword ? "text" : "password"} name="password" placeholder="Enter your password" value={password} onChange={handleChange} onBlur={handleBlur} autoComplete="current-password" endAdornment={<IconButton aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword((shown) => !shown)} edge="end">{showPassword ? <FaEye /> : <FaEyeSlash />}</IconButton>} />
-            <div className="npv-login-options"><span>Your account is protected with secure sign-in.</span><Button variant="text" className="!normal-case" onClick={() => navigate(FORGOT_PASSWORD_URL)}>Forgot password?</Button></div>
-            <FormControlLabel control={<Checkbox name="rememberMe" checked={!!rememberMe} onChange={handleChange} />} label="Keep me signed in on this device for 30 days" />
+            <div className="npv-login-options"><Button variant="text" className="!normal-case" onClick={() => navigate(FORGOT_PASSWORD_URL)}>Forgot password?</Button></div>
+            <FormControlLabel control={<Checkbox name="rememberMe" checked={!!rememberMe} onChange={handleChange} />} label="Keep me signed in for 30 days" />
             <NpvButton isFullWidth type="submit" extraClass="!w-full" isDisabled={onLoginUser.isPending} loading={onLoginUser.isPending}>Sign in</NpvButton>
-            <p className="npv-login-signup">New to My Property Vault? <Link to={SIGNUP_PAGE_URL}>Create an account</Link></p>
+            <p className="npv-login-signup">No account yet? <Link to={SIGNUP_PAGE_URL}>Register</Link></p>
           </form>
         )}
       </Formik>
-      <p className="npv-login-privacy"><span aria-hidden="true">▣</span> Your property information stays private and secure.</p>
     </section>
   );
 };

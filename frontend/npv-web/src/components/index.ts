@@ -5,5 +5,4 @@ export * from "./page-title";
 export * from "./states";
 export * from "./dialog";
 export * from "./loaders";
-export * from "./certificate-of-submission";
 export * from "./cards";

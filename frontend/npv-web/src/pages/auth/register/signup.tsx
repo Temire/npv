@@ -146,16 +146,9 @@ export const SignUp = () => {
                 }
               }) => (
                 <form onSubmit={handleSubmit}>
-                  <div
-                    className="mb-10 text-center
-                    ">
-                    <h2 className="text-[28px] lg:text-[40px] font-semibold text-npv_bold mb-2">
-                      Sign up
-                    </h2>
-                    <p className="font-medium text-gray-500 text-[14px] lg:text-[16px]">
-                      Let's get you all st up so you can access your personal
-                      account.
-                    </p>
+                  <div>
+                    <h1>Create an account</h1>
+                    <p className="auth-lede">It takes a minute. You can add your properties after you sign in.</p>
                   </div>
                   <div className="flex flex-col gap-4">
                     <div className="flex flex-wrap gap-5">
@@ -283,11 +276,13 @@ export const SignUp = () => {
                         <>
                           {showPassword.password ? (
                             <IconButton
+                              aria-label={showPassword.password ? "Hide password" : "Show password"}
                               onClick={() => togglePassword("password")}>
                               <FaEye className="w-6 h-6 text-app_black" />
                             </IconButton>
                           ) : (
                             <IconButton
+                              aria-label={showPassword.password ? "Hide password" : "Show password"}
                               onClick={() => togglePassword("password")}>
                               <FaEyeSlash className="w-6 h-6 text-app_black" />
                             </IconButton>
@@ -308,11 +303,13 @@ export const SignUp = () => {
                         <>
                           {showPassword.confirmPassword ? (
                             <IconButton
+                              aria-label={showPassword.confirmPassword ? "Hide password" : "Show password"}
                               onClick={() => togglePassword("confirmPassword")}>
                               <FaEye className="w-6 h-6 text-app_black" />
                             </IconButton>
                           ) : (
                             <IconButton
+                              aria-label={showPassword.confirmPassword ? "Hide password" : "Show password"}
                               onClick={() => togglePassword("confirmPassword")}>
                               <FaEyeSlash className="w-6 h-6 text-app_black" />
                             </IconButton>
@@ -354,14 +351,14 @@ export const SignUp = () => {
                     extraClass="!w-full"
                     isDisabled={onRegisterUserStep1.isPending || !terms}
                     loading={onRegisterUserStep1.isPending}>
-                    Create your vault
+                    Create account
                   </NpvButton>
                   <p className="text-[14px] font-medium text-npv_black text-center mt-4">
-                    Have an account already?{" "}
+                    Already registered?{" "}
                     <Link
                       className="text-[#FF8682] hover:text-[#FF8682]/75 font-semibold underline"
                       to={LOGIN_PAGE_URL}>
-                      Login
+                      Sign in
                     </Link>
                   </p>
 
