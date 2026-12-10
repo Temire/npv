@@ -2,7 +2,7 @@
 
 Project: Nigerian Property Vault (`4e16c44b-f1e3-4108-ab0e-4ee06bbdfd43`).
 Repository: `https://github.com/Temire/npv`; canonical workspace `/home/paperclip/projects/npv`; branch `dev`.
-Checkpoint: 2026-12-10, PAR-4 (after PAR-2, PAR-3). Source baseline: `26b2a72` (brand config) before this memory-only change.
+Checkpoint: 2026-12-10, PAR-1 closed (after PAR-2, PAR-3, PAR-4). Source baseline: `26b2a72` (brand config); later commits are memory-only.
 
 ## Completed
 
@@ -40,6 +40,8 @@ Pushes use `git push https://github.com/Temire/npv.git dev:dev` (managed HTTPS a
 
 ## Continuation
 
-PAR-2, PAR-3 and PAR-4 have no remaining work. Optional: an owner-run authenticated download of a real certificate PDF to check it visually against `CERTIFICATE UPDATE.png`. Next: PAR-1 remaining checks.
+2026-12-10: CTO answered the final PAR-1 browser check (interaction d9a18dea): landing page and a generated Certificate of Submission PDF both look right. PAR-1 closed done. No code or deployment change in the closing run; live versions unchanged (npv-web and npv-document-service `acf3c9d`, npv-web-admin `0830bab`; others per the PAR-1 checkpoint).
 
-Prior deployment inventory, fixes, rollback commands and remaining parent-task checks are preserved in [PAR-1 checkpoint](tasks/PAR-1-checkpoint-2026-12-10.md). PAR-1 still depends on these child tasks; its old closed-state note is historical.
+Open follow-ups (not blocking, suggest new issues): legal review of certificate wording (D-101); a paid search request with real app credentials (search to Elasticsearch proven only by clean startup).
+
+Prior deployment inventory, fixes and rollback commands: [PAR-1 checkpoint](tasks/PAR-1-checkpoint-2026-12-10.md).
