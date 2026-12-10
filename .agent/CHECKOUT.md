@@ -2,19 +2,20 @@
 
 Project: NPV (Nigeria Property Vault), repository `github.com/Temire/npv`,
 workspace `/home/paperclip/projects/npv` on the VPS itself.
-Last checkpoint: 2026-12-09 ~21:50Z, **PAR-1** (VPS-hosted Paperclip; the old PARAAAA-*
+Last checkpoint: 2026-12-10 ~02:15Z, **PAR-1** (VPS-hosted Paperclip; the old PARAAAA-*
 identifiers belong to the previous instance). Current state only; history is in
 `.agent/HISTORY.md` and `.agent/tasks/checkpoint-log.md`.
 
 ## Repository and revision
 
-* Branch `dev`. PAR-1 source baseline 69bcd9b. origin/dev = **d080204** (agent push,
-  2026-12-09 22:10Z, verified with `git ls-remote`). Includes f3fa7da (sign-up fix), 193d1ca
-  (.gitignore = running user-service tag), b4e89ed, d080204.
+* Branch `dev`, local HEAD **1144238** (+ this memory commit). origin/dev = **adf50e5**
+  (`git ls-remote` over HTTPS, 2026-12-10 02:12Z). Local is a clean fast-forward ahead by
+  e51dc3c, 1144238 and the checkpoint commit. **Push pending**: the 2026-12-10 run had no
+  injected GitHub identity ("No managed GitHub identity is available for this run").
 * SOP: all NPV work on `dev`, always pushed to `origin/dev` (PROJECT.md Constraints).
 * Agents push themselves over HTTPS with the run's injected GitHub credential (the `github-npv`
-  SSH alias does not work in agent runs): `git push https://github.com/Temire/npv.git dev:dev`,
-  then `git fetch https://github.com/Temire/npv.git dev:refs/remotes/origin/dev`. Hashes are kept.
+  SSH alias does not resolve on this host): `git push https://github.com/Temire/npv.git dev:dev`,
+  then `git fetch https://github.com/Temire/npv.git dev:refs/remotes/origin/dev`.
 
 ## Environment (verified on the VPS, PAR-1)
 
@@ -44,44 +45,37 @@ identifiers belong to the previous instance). Current state only; history is in
 
 Run order, endpoint matrix, rollback: `deployment/application/README.md`.
 
-## Deployed (verified 2026-12-09 21:22Z)
+## Deployed (re-verified 2026-12-10 02:10Z)
 
-* Release: all components `npv/<svc>:45d877f`, **except `npv-search-service:e6f1d49`** and
-  **`npv-user-service:193d1ca`** (21:58Z, `--no-deps`). Each image matches its module's
-  source at 193d1ca.
-* 11 containers in compose project `npv-app`, 0 restarts. Operator did `es-cert`, `nginx`
-  and the push between 17:53Z and 21:13Z; search-service then came up cleanly.
-* Public: npv / npv-admin / npv-api.pario.ng all have valid Let's Encrypt certs (expire
-  2027-03-06/08), HTTP→HTTPS 301. SPAs `/`, `/login`, `/dashboard` → 200. Paperclip 200.
-* API via https://npv-api.pario.ng: login (unknown user) → 404 "User not found" (gateway→user→
-  MySQL). CORS preflight: npv and npv-admin origins → 200 with exact ACAO; foreign origin
-  → 403. `/actuator/health` → 404. Search anon → 401; bad/expired token → 401 (after fix).
-* Public bundles: customer has only `https://npv-api.pario.ng/api/v1/`; admin likewise
-  plus axios's internal `http://localhost` fallback (not config, not used by the browser).
+* Images: `npv/<svc>:1144238` for authorization-server, document, management, user, npv-web
+  (deployed ~23:10Z 12-09); `npv-search-service:e6f1d49`; all others `:45d877f`
+  (api-gateway, cdn, file, notification, npv-web-admin). Each matches its module source at 1144238.
+* 11 containers in compose project `npv-app`, all running, 0 restarts; infra (mysql, ES,
+  openbao) healthy.
+* Public: npv / npv-admin / npv-api.pario.ng have valid Let's Encrypt certs (expire
+  2027-03-06/08/06), HTTP→HTTPS 301. SPAs → 200. Paperclip 200.
+* API via https://npv-api.pario.ng: `POST /api/v1/user/login` without username → 400 field
+  validation (gateway→user-service). Unknown routes → gateway 404. CORS preflight: npv and
+  npv-admin → 200 with exact ACAO; foreign origin → 403. `/actuator/health` → 404.
+  Anonymous subscription entitlement → 403.
+* Public bundles: only `https://npv-api.pario.ng/api/v1/` (admin also has axios's internal
+  `http://localhost` fallback, which is not config and not used by the browser).
 * Internal: DNS+TCP+HTTP from caller containers verified earlier (see HISTORY); search→ES
-  over TLS verifies against the pinned CA `/run/npv/elasticsearch-ca.crt`, 401 without creds.
+  over TLS with pinned CA. No ERROR lines in the last 3h except document-service (below).
 * Exposure: only 22/80/443 listen publicly; app ports are bound to 127.0.0.1.
 
-## Fixed this run
+## 1144238 / e51dc3c fixes (deployed, tests in commit messages)
 
-* `npv-search-service` returned an **empty 200** for a malformed or expired JWT (no
-  `@ExceptionHandler` advice, so `resolveException` resolved nothing). Fix: `@ResponseStatus(401)`
-  on `UnauthorizedUserException` + `JwtAuthenticationFilterTest` (3 tests; fail 3/3
-  without the fix). Search tests 25/25 pass (maven container, volume `npv-build-m2`).
+* web: the token is now sent on KYC `registration/step2|complete` (only step1 is anonymous).
+* user→notification welcome-email path; management→user-service URL (`USER_SERVICE_URL`);
+  admins created via auth-server `POST /admins` with the right role; activate/deactivate
+  forwards the admin token (transactional rollback); owner-check denial is 403, not 401;
+  missing Authorization → 401 in document/management; duplicate e-mail → 409.
 
-## Customer sign-up 500 (operator browser test, 21:47Z) — fixed 193d1ca
+## Earlier PAR-1 fixes (detail in HISTORY / commit messages)
 
-* user-service: `Data too long for column 'gender'`: `users.gender` was VARCHAR(5), and the form
-  sends "Female". `registerStep1`/`addAdmin` called the auth-server `createUser` **before** the
-  local insert, so the failure left an orphaned auth login and the retries hit a duplicate email.
-* Fix: Flyway `V20261209220000` widens to VARCHAR(20) (applied on start, verified in log);
-  local `save` now runs before the remote call inside `@Transactional`; `SignupOrderingTest`
-  (2). user-service tests 44/44 pass (maven container, `npv-build-m2`, `--network none`).
-* The orphan for the operator's test email is still in `npv_authorization_server.users`. Remove
-  it with `operator/remove-orphan-signup.py` (root; USER role and no user-service profile only).
-  Tested on a throwaway mysql:8.4.13: orphan removed, a complete account and an admin refused.
-* Pre-existing risk (not changed): auth-server `User.role` is `@ManyToOne(cascade = REMOVE)`, so
-  any JPA delete of a user would cascade to the shared `roles` row. The script deletes in SQL.
+* Search empty 200 on bad JWT → 401 (e6f1d49). Sign-up `gender` VARCHAR(5) + orphaned auth
+  login → Flyway widen + local-save-first (193d1ca); orphan removed by the operator 22:02Z.
 
 ## No admin account on the live stack (found 21:28Z)
 
@@ -97,18 +91,21 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
 
 ## Not verified / open
 
-1. Authenticated journeys (customer signup/OTP/login, paid search, admin workflows, admin-vs-
-   customer separation with real tokens) need a test account or the operator signing up in a
-   browser. No browser automation was run; browser console/network checks are still human.
-2. Search→ES with app credentials is only proven by a clean startup and no errors, since no
-   authenticated search request has been made.
-3. Pre-existing management-service error mapping: type mismatch / unauthorized → 500
-   (e.g. `/subscription/user/me/entitlement` with a bad token → 500 internally). Out of scope.
+1. Authenticated journeys after 1144238 (customer sign-up/OTP/KYC/login, admin login, admin
+   creation, activate/deactivate, customer refused on admin APIs) need the operator's browser
+   pass. No browser automation was run; console/network checks are still for a human.
+2. Search→ES with app credentials is only proven by a clean startup; no paid search request yet.
+3. document-service `ApiAdvice` maps `NoResourceFoundException` (unknown path, e.g.
+   `GET /api/v1/property/`) to **500** instead of 404. Cosmetic/observability; fix on next
+   document-service rebuild.
 4. Google Maps browser key not supplied (`VITE_GOOGLE_MAPS_KEY`, D-063).
 5. Pre-existing image `npv/api-gateway:96ffbff-wip` left untouched.
 
 ## Rollback
 
+* 1144238 release: `NPV_RELEASE=45d877f deployment/application/deploy.sh --no-deps <svc>` for
+  npv-authorization-server, npv-document-service, npv-management-service, npv-web, and
+  `NPV_RELEASE=193d1ca … npv-user-service` (prior images still present locally).
 * sign-up fix: `NPV_RELEASE=45d877f deployment/application/deploy.sh --no-deps npv-user-service`
   (the widened column is harmless to the old image).
 * search fix: `NPV_RELEASE=45d877f deployment/application/deploy.sh --no-deps npv-search-service`.
@@ -118,6 +115,8 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
 
 ## Next action
 
-Orphan login removed (operator, 22:02Z); dev pushed. Operator retries the browser pass: customer sign-up/OTP/login, admin login,
-customer refused by admin. Follow-ups: `@Profile("local")` on auth `AdminSeeder`; drop
-`cascade = REMOVE` on auth `User.role`.
+1. Push `dev` to origin/dev once a run has a GitHub identity (commands above); verify with
+   `git ls-remote`.
+2. Operator browser pass on the 1144238 flows (open item 1).
+3. Follow-ups: `@Profile("local")` on auth `AdminSeeder`; drop `cascade = REMOVE` on auth
+   `User.role`; document-service 404 mapping (open item 3).
