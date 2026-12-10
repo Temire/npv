@@ -2,7 +2,7 @@
 
 Project: NPV (Nigeria Property Vault), repository `github.com/Temire/npv`,
 workspace `/home/paperclip/projects/npv` on the VPS itself.
-Last checkpoint: 2026-12-10 07:30Z, **PAR-1 (done)** (VPS-hosted Paperclip; the old PARAAAA-*
+Last checkpoint: 2026-12-10 08:25Z, **PAR-1 (follow-ups 08:18Z)** (VPS-hosted Paperclip; the old PARAAAA-*
 identifiers belong to the previous instance). Current state only; history is in
 `.agent/HISTORY.md` and `.agent/tasks/checkpoint-log.md`.
 
@@ -45,8 +45,9 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
 
 ## Deployed (re-verified 2026-12-10 02:10Z)
 
-* Images: `npv/npv-authorization-server:42ca800`, `npv/npv-document-service:42ca800` (deployed
-  2026-12-10 05:48Z, 0 restarts, no ERROR); `npv/npv-web:f12682d` and `npv/npv-web-admin:f12682d` (2026-12-10 ~07:22Z); `npv/<svc>:1144238` for
+* Images: `npv/npv-authorization-server:037710f` (no cascade on User.role; deployed 2026-12-10
+  08:22Z, started clean, 0 restarts; public login probe → 404 "User not found" as before);
+  `npv/npv-document-service:42ca800` (deployed 2026-12-10 05:48Z, 0 restarts, no ERROR); `npv/npv-web:f12682d` and `npv/npv-web-admin:f12682d` (2026-12-10 ~07:22Z); `npv/<svc>:1144238` for
   management, user (deployed ~23:10Z 12-09); `npv-search-service:e6f1d49`; all others `:45d877f`
   (api-gateway, cdn, file, notification). Each matches its module source at 1144238.
 * 11 containers in compose project `npv-app`, all running, 0 restarts; infra (mysql, ES,
@@ -124,11 +125,14 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
 3. Fixed in 42ca800: document-service unknown path → 404 (verified `GET /api/v1/property/` via
    npv-api), wrong method → 405. Auth `AdminSeeder` is now `@Profile("local")` (no prod seeding
    of the public-password admin; the already-seeded row stays locked by the operator).
-4. Google Maps browser key not supplied (`VITE_GOOGLE_MAPS_KEY`, D-063).
-5. Pre-existing image `npv/api-gateway:96ffbff-wip` left untouched.
+4. Google Maps browser key not supplied (`VITE_GOOGLE_MAPS_KEY`, D-063). The old hardcoded key
+   (removed in 487f1eb) is public in git history; operator given steps to create a new
+   referrer-restricted key. Rebuild: `VITE_GOOGLE_MAPS_KEY=<key> deployment/application/build.sh npv-web npv-web-admin`.
+5. Done 08:20Z: `npv/api-gateway:96ffbff-wip` removed (operator request; no container used it).
 
 ## Rollback
 
+* 037710f: `NPV_RELEASE=42ca800 deployment/application/deploy.sh --no-deps npv-authorization-server`.
 * 42ca800: `NPV_RELEASE=1144238 deployment/application/deploy.sh --no-deps npv-authorization-server npv-document-service`.
 
 * f12682d web: `NPV_RELEASE=3573ad7 … --no-deps npv-web npv-web-admin`.
@@ -162,6 +166,6 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
 PAR-1 closed 2026-12-10 07:30Z after the operator's admin-side pass (super-admin login and
 list page OK; customer refused at npv-admin). Re-checked 07:29Z: 11 app containers up,
 0 restarts, infra healthy; npv/npv-admin/Paperclip 200. No PAR-1 work remains.
-Follow-ups for new issues (not started): drop `cascade = REMOVE` on auth `User.role`;
-supply `VITE_GOOGLE_MAPS_KEY`; paid search request with app credentials; remove the old
-`npv/api-gateway:96ffbff-wip` image once agreed. Keep the SOP: work on `dev`, push to origin/dev.
+08:18Z operator follow-ups: cascade removed (037710f, deployed) and old gateway image removed.
+Open: operator to create a Maps browser key and supply it, then rebuild and redeploy both web
+apps; paid search request with app credentials. Keep the SOP: work on `dev`, push to origin/dev.
