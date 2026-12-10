@@ -2,7 +2,7 @@
 
 Project: NPV (Nigeria Property Vault), repository `github.com/Temire/npv`,
 workspace `/home/paperclip/projects/npv` on the VPS itself.
-Last checkpoint: 2026-12-10 07:27Z, **PAR-1** (VPS-hosted Paperclip; the old PARAAAA-*
+Last checkpoint: 2026-12-10 07:30Z, **PAR-1 (done)** (VPS-hosted Paperclip; the old PARAAAA-*
 identifiers belong to the previous instance). Current state only; history is in
 `.agent/HISTORY.md` and `.agent/tasks/checkpoint-log.md`.
 
@@ -117,9 +117,9 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
 
 ## Not verified / open
 
-1. Authenticated journeys after 1144238 (customer sign-up/OTP/KYC/login, admin login, admin
-   creation, activate/deactivate, customer refused on admin APIs) need the operator's browser
-   pass. No browser automation was run; console/network checks are still for a human.
+1. Done: operator browser pass (2026-12-10) covered customer sign-up/OTP/login, both KYC
+   forms, dropdown search, super-admin login + admin list page, and customer refused at
+   npv-admin (07:28Z). No browser automation was run by agents; console/network not captured.
 2. Search→ES with app credentials is only proven by a clean startup; no paid search request yet.
 3. Fixed in 42ca800: document-service unknown path → 404 (verified `GET /api/v1/property/` via
    npv-api), wrong method → 405. Auth `AdminSeeder` is now `@Profile("local")` (no prod seeding
@@ -159,10 +159,9 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
 
 ## Next action
 
-Operator confirmed: customer sign-up/OTP/login and KYC standalone forms (06:55Z), dropdown
-search f12682d (07:25Z). Re-checked 07:26Z: 11 containers up, web/admin 0 restarts, sites
-and Paperclip 200, origin/dev = 8cf375e.
-1. Operator browser pass still open for the admin side: super-admin login at npv-admin,
-   one admin action, and a customer account refused at npv-admin (open item 1).
-2. Push every change to origin/dev at the end of each task (SOP).
-3. Follow-up: drop `cascade = REMOVE` on auth `User.role`.
+PAR-1 closed 2026-12-10 07:30Z after the operator's admin-side pass (super-admin login and
+list page OK; customer refused at npv-admin). Re-checked 07:29Z: 11 app containers up,
+0 restarts, infra healthy; npv/npv-admin/Paperclip 200. No PAR-1 work remains.
+Follow-ups for new issues (not started): drop `cascade = REMOVE` on auth `User.role`;
+supply `VITE_GOOGLE_MAPS_KEY`; paid search request with app credentials; remove the old
+`npv/api-gateway:96ffbff-wip` image once agreed. Keep the SOP: work on `dev`, push to origin/dev.
