@@ -115,6 +115,7 @@ services:
       NOTIFICATION_SERVICE_URL: http://npv-notification-service:8596
       SEARCH_SERVICE_URL: http://npv-search-service:8595
       NPV_CERTIFICATE_VERIFICATION_URL: https://npv.pario.ng/verify-certificate
+      NPV_CERTIFICATE_BRAND_NAME: My Property Vault
     volumes: ["/run/npv-secrets/backend/npv-document-service:/run/secrets/config:ro"]
     networks: [npv-app, npv-data]
 

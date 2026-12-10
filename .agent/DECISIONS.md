@@ -147,8 +147,8 @@ way to read the register.
   `/certificate/verify/{no}` are unchanged, so every printed code still verifies. Wording is
   taken from `CertificateContentService`, so the PDF never asserts a field the system does not
   hold. Brand line is configurable (`NPV_CERTIFICATE_BRAND_NAME`, default "Nigeria Property
-  Vault"); set "My Property Vault" to reproduce the attachment literally once the name is
-  confirmed. Kept from the design though stronger than "submission": "is hereby the certified
+  Vault"); deployment sets "My Property Vault" (CTO confirmed 2026-12-10, PAR-4
+  comment 366a606d) in `deployment/application/docker-compose.yml`. Kept from the design though stronger than "submission": "is hereby the certified
   ownership of the listed property" — flagged to the CTO for legal review. Alternatives: HTML-to-PDF
   (heavier dependency, headless browser) or keeping client print (rejected: not one document).
   Status: adopted.
