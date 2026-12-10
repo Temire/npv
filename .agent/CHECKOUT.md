@@ -2,14 +2,14 @@
 
 Project: NPV (Nigeria Property Vault), repository `github.com/Temire/npv`,
 workspace `/home/paperclip/projects/npv` on the VPS itself.
-Last checkpoint: 2026-12-10 ~03:00Z, **PAR-1** (VPS-hosted Paperclip; the old PARAAAA-*
+Last checkpoint: 2026-12-10 ~05:55Z, **PAR-1** (VPS-hosted Paperclip; the old PARAAAA-*
 identifiers belong to the previous instance). Current state only; history is in
 `.agent/HISTORY.md` and `.agent/tasks/checkpoint-log.md`.
 
 ## Repository and revision
 
-* Branch `dev`, source HEAD **77900a3** (KYC standalone forms) + this memory commit; both
-  pushed to origin/dev (verify with `git ls-remote`). 66f80fe was pushed earlier this run.
+* Branch `dev`, source HEAD **42ca800** (AdminSeeder local-only, document 404) + this memory
+  commit. origin/dev was a08c5b9 at 05:40Z; 42ca800 push status: see "Next action".
 * SOP: all NPV work on `dev`, always pushed to `origin/dev` (PROJECT.md Constraints).
 * Agents push themselves over HTTPS with the run's injected GitHub credential (the `github-npv`
   SSH alias does not resolve on this host): `git push https://github.com/Temire/npv.git dev:dev`,
@@ -45,8 +45,9 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
 
 ## Deployed (re-verified 2026-12-10 02:10Z)
 
-* Images: `npv/npv-web:77900a3` (deployed 2026-12-10 ~02:55Z); `npv/<svc>:1144238` for
-  authorization-server, document, management, user (deployed ~23:10Z 12-09); `npv-search-service:e6f1d49`; all others `:45d877f`
+* Images: `npv/npv-authorization-server:42ca800`, `npv/npv-document-service:42ca800` (deployed
+  2026-12-10 05:48Z, 0 restarts, no ERROR); `npv/npv-web:77900a3` (~02:55Z); `npv/<svc>:1144238` for
+  management, user (deployed ~23:10Z 12-09); `npv-search-service:e6f1d49`; all others `:45d877f`
   (api-gateway, cdn, file, notification, npv-web-admin). Each matches its module source at 1144238.
 * 11 containers in compose project `npv-app`, all running, 0 restarts; infra (mysql, ES,
   openbao) healthy.
@@ -106,13 +107,15 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
    creation, activate/deactivate, customer refused on admin APIs) need the operator's browser
    pass. No browser automation was run; console/network checks are still for a human.
 2. Search→ES with app credentials is only proven by a clean startup; no paid search request yet.
-3. document-service `ApiAdvice` maps `NoResourceFoundException` (unknown path, e.g.
-   `GET /api/v1/property/`) to **500** instead of 404. Cosmetic/observability; fix on next
-   document-service rebuild.
+3. Fixed in 42ca800: document-service unknown path → 404 (verified `GET /api/v1/property/` via
+   npv-api), wrong method → 405. Auth `AdminSeeder` is now `@Profile("local")` (no prod seeding
+   of the public-password admin; the already-seeded row stays locked by the operator).
 4. Google Maps browser key not supplied (`VITE_GOOGLE_MAPS_KEY`, D-063).
 5. Pre-existing image `npv/api-gateway:96ffbff-wip` left untouched.
 
 ## Rollback
+
+* 42ca800: `NPV_RELEASE=1144238 deployment/application/deploy.sh --no-deps npv-authorization-server npv-document-service`.
 
 * KYC forms: `NPV_RELEASE=1144238 deployment/application/deploy.sh --no-deps npv-web`.
 * 1144238 release: `NPV_RELEASE=45d877f deployment/application/deploy.sh --no-deps <svc>` for
@@ -130,5 +133,4 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
 1. Operator browser pass: KYC identity → address (standalone forms, 77900a3) and the
    1144238 flows (open item 1).
 2. Push every change to origin/dev at the end of each task (SOP).
-3. Follow-ups: `@Profile("local")` on auth `AdminSeeder`; drop `cascade = REMOVE` on auth
-   `User.role`; document-service 404 mapping (open item 3).
+3. Follow-up: drop `cascade = REMOVE` on auth `User.role`.
