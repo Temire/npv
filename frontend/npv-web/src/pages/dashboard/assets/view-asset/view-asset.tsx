@@ -8,7 +8,7 @@ import { NpvTabs } from "../../../../components/tabs/npvTabs";
 import PropertyDetails from "./components/property-detalls";
 import { useParams, useNavigate, generatePath } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { downloadPropertyCertificatePdf, getPropertyCertificate, getPropertyDocuments, getPropertyOverlaps, getPropertyReviewHistory, getSingleProperty, setPropertyPublicSearchConsent } from "../../../../services";
+import { getPropertyCertificate, getPropertyCertificateContent, getPropertyDocuments, getPropertyOverlaps, getPropertyReviewHistory, getSingleProperty, setPropertyPublicSearchConsent } from "../../../../services";
 import { FaArrowLeftLong, FaArrowRightLong } from "react-icons/fa6";
 import { useUser } from "../../../../context";
 import MapView from "./components/map-view";
@@ -23,7 +23,8 @@ import {
   RESUBMIT_DOCUMENT_URL,
 } from "../../../../utils";
 import { HiOutlineArrowDownOnSquareStack } from "react-icons/hi2";
-import toast from "react-hot-toast";
+import { useReactToPrint } from "react-to-print";
+import { CertificateContent } from "../../../../components";
 
 const ViewAsset = () => {
   const { propertyId } = useParams();
@@ -31,6 +32,8 @@ const ViewAsset = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [currentView, setCurrentView] = React.useState("Details");
+
+  const ref = React.useRef<any>(null);
 
   const { data: property_data, isLoading: property_isLoading } = useQuery({
     queryKey: ["GetSingleProperty", propertyId],
@@ -49,6 +52,14 @@ const ViewAsset = () => {
     queryKey: ["GetPropertyCertificate", propertyId],
     queryFn: () => getPropertyCertificate({ propertyId }),
     enabled: !!propertyId && property_data?.approvalStatus === "APPROVED",
+  });
+  // The specified certificate content: statement, documents submitted and stamp code. Composed
+  // by the service so the printed certificate and the screen say the same thing.
+  const { data: certificate_content } = useQuery({
+    queryKey: ["GetPropertyCertificateContent", propertyId],
+    queryFn: () => getPropertyCertificateContent({ propertyId }),
+    enabled: !!propertyId && property_data?.approvalStatus === "APPROVED",
+    retry: false,
   });
   const { data: review_history = [] } = useQuery({
     queryKey: ["GetPropertyReviewHistory", propertyId],
@@ -155,28 +166,16 @@ const ViewAsset = () => {
     navigate(path);
   };
 
-  // The certificate of submission is drawn by the document service on the base design template
-  // (PAR-4), so the file a customer saves is the same document whichever browser they use.
-  const [downloadingCertificate, setDownloadingCertificate] = React.useState(false);
-  const handleDownloadCertificate = async () => {
-    if (!propertyId || downloadingCertificate) return;
-    setDownloadingCertificate(true);
-    try {
-      const pdf = await downloadPropertyCertificatePdf({ propertyId });
-      const url = URL.createObjectURL(pdf);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `Certificate_of_Submission_${certificate_data?.certificateNo ?? propertyId}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch {
-      toast.error("We could not download your certificate of submission. Please try again.");
-    } finally {
-      setDownloadingCertificate(false);
-    }
-  };
+  const handlePrint = useReactToPrint({
+    content: () => ref.current,
+    documentTitle: "Certificate_of_Submission",
+    pageStyle: `
+      @page {
+        size: portrait;
+        margin: 0;
+      }
+    `,
+  });
 
   const propertyData = property_data && property_data;
   const documentsData = (documents_data && documents_data) || [];
@@ -470,19 +469,28 @@ const ViewAsset = () => {
                 </div>
                 {propertyData?.approvalStatus == "APPROVED" && certificate_data?.certificateNo && (
                   <Button
-                    onClick={handleDownloadCertificate}
-                    disabled={downloadingCertificate}
+                    onClick={handlePrint}
                     variant="contained"
                     className="!text-[14px] !font-medium !text-white !rounded-[8px] !normal-case !shadow-none"
                     startIcon={<HiOutlineArrowDownOnSquareStack />}
                   >
-                    {downloadingCertificate ? "Preparing certificate…" : "Download certificate of submission"}
+                    Download certificate of submission
                   </Button>
                 )}
               </div>
             </>
           )}
         </div>
+      </div>
+      <div className="absolute left-[-9999px]">
+        <CertificateContent
+          componentRef={ref}
+          ownerName={certificate_data?.owner}
+          buyerAddress={certificate_data?.location}
+          certificateNo={certificate_data?.certificateNo}
+          registeredDate={certificate_data?.registeredDate}
+          content={certificate_content}
+        />
       </div>
     </section>
   );

@@ -39,6 +39,21 @@ export const getSingleDocument = async (data: any) => {
   return response.data;
 };
 
+/** The certificate of submission as a document: statement, documents listed, stamp code. */
+export interface CertificateContentData {
+  certificateNo: string;
+  propertyId: number;
+  registeredDate?: string;
+  owner?: string;
+  registeredBy?: string;
+  location?: string;
+  statement: string;
+  documentsSubmitted: string[];
+  signatory: string;
+  verificationCode?: string;
+  verificationUrl?: string;
+}
+
 /** What anyone holding a certificate may check about it. No property details are returned. */
 export interface CertificateCheck {
   claimantName?: string;
@@ -63,22 +78,15 @@ export const verifyCertificate = async (certificateNo: string, code?: string) =>
   return response.data as CertificateCheck;
 };
 
-/**
- * The certificate of submission PDF, drawn by the document service on the base design template:
- * statement, claimant, address, approval-date seal, stamp code and barcode, and the schedule of
- * documents submitted.
- */
-export const downloadPropertyCertificatePdf = async (data: { propertyId: string }) => {
+export const getPropertyCertificateContent = async (data: { propertyId?: string }) => {
   const axiosInstance = getAxiosInstance(baseUrl);
 
   const response = await axiosInstance({
-    url: `/property/certificate/pdf/property/${encodeURIComponent(data.propertyId)}`,
+    url: `/property/certificate/content/property/${data.propertyId}`,
     method: "GET",
-    responseType: "blob",
-    headers: { Accept: "application/pdf" },
   });
 
-  return response.data as Blob;
+  return response.data as CertificateContentData;
 };
 
 export const getPropertyCertificate = async (data: any) => {
