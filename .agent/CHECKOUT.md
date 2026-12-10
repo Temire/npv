@@ -10,7 +10,7 @@ Landing page and simplified sign-in/registration were already committed in `b1cc
 
 Rebuilt `npv/npv-web:0830bab` with the supported build.sh from clean local clone `/tmp/par2-release-0830bab`, preserving the previously approved Maps browser configuration. Build succeeded using cached tsc/Vite layers; no unfinished certificate edits entered the image.
 
-Earlier task logs `/tmp/par2-logs/build.log` record tsc/Vite success and lint success (five existing warnings). `/tmp/par2-logs/shot.log` records responsive checks at 1440/820/390px, mobile menu, modal Escape, one h1, all image alt attributes, and zero mobile overflow. Mobile screenshot inspected this run. Fresh browser test setup initially failed fetching Playwright (npm ECONNRESET); no new browser pass claimed yet.
+Earlier task logs `/tmp/par2-logs/build.log` record tsc/Vite success and lint success (five existing warnings). `/tmp/par2-logs/shot.log` records responsive checks at 1440/820/390px, mobile menu, modal Escape, one h1, all image alt attributes, and zero mobile overflow. Mobile screenshot inspected this run. Fresh Playwright checks then passed using the existing offline package cache: landing/login/signup at 1440/820/390px; no horizontal overflow or page errors; mobile menu; dialog Escape; signed-in root redirect using a mocked session/API. This does not verify real authenticated backend behavior. Evidence: `/tmp/par2-validation/` (temporary).
 
 ## Deployment blocked
 
@@ -24,6 +24,6 @@ PAR-4 work remains dirty: `.agent/DECISIONS.md`; document-service pom.xml, Prope
 
 ## Continuation
 
-Obtain the saved deployment decision; verify GitHub write access for checkpoint push; deploy only after authorization; smoke-test live site; update this checkpoint and task status. Shared `.git/par-work.lock` must be held during changes/build/deploy. Temporary clone contains committed source only; canonical memory is here.
+Pending human confirmation `999d3734-edac-4838-98cd-0675fc89fdfa` on PAR-2 covers push and deployment. The Git launcher reports no managed GitHub identity; no push was attempted after rejection. Obtain the saved deployment decision; verify GitHub write access for checkpoint push; deploy only after authorization; smoke-test live site; update this checkpoint and task status. Shared `.git/par-work.lock` must be held during changes/build/deploy. Temporary clone contains committed source only; canonical memory is here.
 
 Prior deployment inventory, fixes, rollback commands and remaining parent-task checks are preserved in [PAR-1 checkpoint](tasks/PAR-1-checkpoint-2026-12-10.md). PAR-1 still depends on PAR-2/3/4; its old closed-state note is historical.
