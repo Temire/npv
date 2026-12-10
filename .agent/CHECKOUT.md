@@ -2,7 +2,7 @@
 
 Project: Nigerian Property Vault (`4e16c44b-f1e3-4108-ab0e-4ee06bbdfd43`).
 Repository: `https://github.com/Temire/npv`; canonical workspace `/home/paperclip/projects/npv`; branch `dev`.
-Checkpoint: 2026-12-10, PAR-4 (after PAR-2, PAR-3). Source baseline: `acf3c9d` before this memory-only change.
+Checkpoint: 2026-12-10, PAR-4 (after PAR-2, PAR-3). Source baseline: `26b2a72` (brand config) before this memory-only change.
 
 ## Completed
 
@@ -29,6 +29,8 @@ Rollback: `NPV_RELEASE=4f672d0 deployment/application/deploy.sh --no-deps npv-we
 Certificate of submission PDF (`acf3c9d`, PAR-4 commit rebased from `2e00f4f` onto `862a30c`; decision D-101 in DECISIONS.md). New endpoint `GET /api/v1/property/certificate/pdf/property/{propertyId}` (owner/admin); the stamp code, `/certificate/content/...` and `/certificate/verify/{no}` are unchanged.
 Tests before push: document-service full `mvn -B test` 76 run, 0 failures (includes CertificatePdfRendererTest, CertificateContentServiceTest, PropertyApiAuthorizationTest). npv-web `tsc --noEmit` 0 errors; lint 0 errors, 5 warnings (pre-existing, untouched files). Ran in docker maven:3.9-temurin-21 / node:20-alpine.
 2026-12-10, under `.git/par-work.lock`: `build.sh npv-document-service npv-web`, then `NPV_RELEASE=acf3c9d deploy.sh --no-deps npv-document-service npv-web` (exit 0); only those two containers were recreated. The service started in 69s with no errors. Live: `https://npv.pario.ng/verify-certificate` 200; verify API returns 404 for an unknown number (unchanged); the PDF route returns 401 without auth. Not verified live: an authenticated PDF download (no test account credentials in this run). The rendered output is covered by the unit tests.
+
+Brand name: CTO confirmed "My Property Vault" (comment 366a606d). `26b2a72` adds `NPV_CERTIFICATE_BRAND_NAME: My Property Vault` to the npv-document-service env in `deployment/application/docker-compose.yml`; no rebuild. 2026-12-10, under the lock: `NPV_RELEASE=acf3c9d deploy.sh --no-deps npv-document-service` (exit 0), started in 31s with no errors; `printenv` in the container shows the value. Live: `/verify-certificate` 200; `https://npv-api.pario.ng/.../certificate/pdf/property/1` 401 without auth (on npv.pario.ng that path returns the SPA's index.html, not the API). Brand rollback: remove that line and redeploy the same release.
 
 Rollback: `NPV_RELEASE=42ca800 deployment/application/deploy.sh --no-deps npv-document-service` and `NPV_RELEASE=0830bab deployment/application/deploy.sh --no-deps npv-web`.
 
