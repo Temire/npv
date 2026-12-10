@@ -2,7 +2,7 @@
 
 Project: NPV (Nigeria Property Vault), repository `github.com/Temire/npv`,
 workspace `/home/paperclip/projects/npv` on the VPS itself.
-Last checkpoint: 2026-12-10 ~05:55Z, **PAR-1** (VPS-hosted Paperclip; the old PARAAAA-*
+Last checkpoint: 2026-12-10 07:27Z, **PAR-1** (VPS-hosted Paperclip; the old PARAAAA-*
 identifiers belong to the previous instance). Current state only; history is in
 `.agent/HISTORY.md` and `.agent/tasks/checkpoint-log.md`.
 
@@ -46,7 +46,7 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
 ## Deployed (re-verified 2026-12-10 02:10Z)
 
 * Images: `npv/npv-authorization-server:42ca800`, `npv/npv-document-service:42ca800` (deployed
-  2026-12-10 05:48Z, 0 restarts, no ERROR); `npv/npv-web:f12682d` and `npv/npv-web-admin:f12682d` (2026-12-10 ~07:35Z); `npv/<svc>:1144238` for
+  2026-12-10 05:48Z, 0 restarts, no ERROR); `npv/npv-web:f12682d` and `npv/npv-web-admin:f12682d` (2026-12-10 ~07:22Z); `npv/<svc>:1144238` for
   management, user (deployed ~23:10Z 12-09); `npv-search-service:e6f1d49`; all others `:45d877f`
   (api-gateway, cdn, file, notification). Each matches its module source at 1144238.
 * 11 containers in compose project `npv-app`, all running, 0 restarts; infra (mysql, ES,
@@ -153,15 +153,16 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
   Native `<select>`s (data portal, admin list filter) keep the browser's own type-ahead.
 * Verified: tsc 0 errors and vite build both apps (node:20 container); no eslint findings in
   the file (pre-existing warnings elsewhere: web 5, admin 3, under the lint limit of 10).
-  `npv/npv-web:f12682d`, `npv/npv-web-admin:f12682d` live ~07:35Z; both 200; bundles contain
+  `npv/npv-web:f12682d`, `npv/npv-web-admin:f12682d` live ~07:22Z; both 200; bundles contain
   the search box and only `https://npv-api.pario.ng/api/v1/`. Paperclip 200. Not browser-tested.
 * The 07:10Z note from a parallel run calling this edit unattributed is superseded.
 
 ## Next action
 
-0. Operator: confirm dropdown search (f12682d) on country/state/city and dial code.
-1. Operator browser pass after one hard reload (Ctrl+Shift+R): KYC identity → address
-   (standalone forms, 77900a3/3573ad7) and the
-   1144238 flows (open item 1).
+Operator confirmed: customer sign-up/OTP/login and KYC standalone forms (06:55Z), dropdown
+search f12682d (07:25Z). Re-checked 07:26Z: 11 containers up, web/admin 0 restarts, sites
+and Paperclip 200, origin/dev = 8cf375e.
+1. Operator browser pass still open for the admin side: super-admin login at npv-admin,
+   one admin action, and a customer account refused at npv-admin (open item 1).
 2. Push every change to origin/dev at the end of each task (SOP).
 3. Follow-up: drop `cascade = REMOVE` on auth `User.role`.
