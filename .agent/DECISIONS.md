@@ -422,3 +422,5 @@ time (still configuration, never source, per D-063). Alternative offered: a new
 referrer-restricted key. Impact: the key is public in git history, so its only protection is
 its Google Cloud website/API restrictions; the operator should restrict it to the npv and
 npv-admin origins and the Maps JavaScript API. Rotating later = rebuild both web images.
+Update 2026-12-10 09:45Z: operator reported the key is now restricted (websites + API). A browser
+key must use the Websites restriction only; an IP restriction does not fit browser traffic.

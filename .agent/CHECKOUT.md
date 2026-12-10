@@ -2,7 +2,7 @@
 
 Project: NPV (Nigeria Property Vault), repository `github.com/Temire/npv`,
 workspace `/home/paperclip/projects/npv` on the VPS itself.
-Last checkpoint: 2026-12-10 09:40Z, **PAR-1 (Maps key 09:30Z)** (VPS-hosted Paperclip; the old PARAAAA-*
+Last checkpoint: 2026-12-10 09:50Z, **PAR-1 (Maps key restrictions 09:45Z)** (VPS-hosted Paperclip; the old PARAAAA-*
 identifiers belong to the previous instance). Current state only; history is in
 `.agent/HISTORY.md` and `.agent/tasks/checkpoint-log.md`.
 
@@ -128,7 +128,9 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
 4. Google Maps key: operator chose (09:30Z) to REUSE the old key from git history (D-094). Live in
    both web bundles at 4f672d0. Recover + rebuild (key never written to memory):
    `VITE_GOOGLE_MAPS_KEY="$(git show 487f1eb | grep '^-' | grep -oE 'AIza[0-9A-Za-z_-]{35}' | sort -u)" deployment/application/build.sh npv-web npv-web-admin`.
-   Not verified in a browser; whether the key is still enabled/restricted in Google Cloud is unknown.
+   09:45Z operator sent a "new" key: it is byte-identical to this one (already live), so no rebuild.
+   Operator says it is now restricted; advised: Websites = https://npv.pario.ng/* + https://npv-admin.pario.ng/*,
+   API = Maps JavaScript API only, no IP restriction (browser key). Map render not yet browser-verified.
 5. Done 08:20Z: `npv/api-gateway:96ffbff-wip` removed (operator request; no container used it).
 
 ## Rollback
