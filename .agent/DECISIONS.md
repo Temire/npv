@@ -415,3 +415,10 @@ held; the DDL rights were the real gap.
   `findings/secrets-externalization-audit.md`.
 * Brand name: "My Property Vault" was raised by the client and never confirmed;
   code and templates say "Nigeria Property Vault".
+
+**D-094 — Reuse the old (public) Maps key.** 2026-12-10, PAR-1, operator answer. ACTIVE.
+The key removed from source in 487f1eb is supplied again as `VITE_GOOGLE_MAPS_KEY` at build
+time (still configuration, never source, per D-063). Alternative offered: a new
+referrer-restricted key. Impact: the key is public in git history, so its only protection is
+its Google Cloud website/API restrictions; the operator should restrict it to the npv and
+npv-admin origins and the Maps JavaScript API. Rotating later = rebuild both web images.
