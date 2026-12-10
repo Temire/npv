@@ -2,7 +2,7 @@
 
 Project: Nigerian Property Vault (`4e16c44b-f1e3-4108-ab0e-4ee06bbdfd43`).
 Repository: `https://github.com/Temire/npv`; canonical workspace `/home/paperclip/projects/npv`; branch `dev`.
-Checkpoint: 2026-12-10, PAR-3 (after PAR-2). Source baseline: `0830bab` before this memory-only change.
+Checkpoint: 2026-12-10, PAR-4 (after PAR-2, PAR-3). Source baseline: `acf3c9d` before this memory-only change.
 
 ## Completed
 
@@ -24,12 +24,20 @@ Contrast fix `0830bab` (token/component level, both apps; 63 pairs ≥ 4.5:1, 19
 
 Rollback: `NPV_RELEASE=4f672d0 deployment/application/deploy.sh --no-deps npv-web-admin`.
 
+## Deployed (PAR-4 complete)
+
+Certificate of submission PDF (`acf3c9d`, PAR-4 commit rebased from `2e00f4f` onto `862a30c`; decision D-101 in DECISIONS.md). New endpoint `GET /api/v1/property/certificate/pdf/property/{propertyId}` (owner/admin); the stamp code, `/certificate/content/...` and `/certificate/verify/{no}` are unchanged.
+Tests before push: document-service full `mvn -B test` 76 run, 0 failures (includes CertificatePdfRendererTest, CertificateContentServiceTest, PropertyApiAuthorizationTest). npv-web `tsc --noEmit` 0 errors; lint 0 errors, 5 warnings (pre-existing, untouched files). Ran in docker maven:3.9-temurin-21 / node:20-alpine.
+2026-12-10, under `.git/par-work.lock`: `build.sh npv-document-service npv-web`, then `NPV_RELEASE=acf3c9d deploy.sh --no-deps npv-document-service npv-web` (exit 0); only those two containers were recreated. The service started in 69s with no errors. Live: `https://npv.pario.ng/verify-certificate` 200; verify API returns 404 for an unknown number (unchanged); the PDF route returns 401 without auth. Not verified live: an authenticated PDF download (no test account credentials in this run). The rendered output is covered by the unit tests.
+
+Rollback: `NPV_RELEASE=42ca800 deployment/application/deploy.sh --no-deps npv-document-service` and `NPV_RELEASE=0830bab deployment/application/deploy.sh --no-deps npv-web`.
+
 ## Git / coordination notes
 
-This checkpoint was pushed from an isolated Paperclip workspace with managed GitHub auth (earlier runs had none). PAR-4 commit `2e00f4f` sits on local `dev` in the shared clone on top of the old PAR-2 memory commits; it does not touch this file, so `git rebase origin/dev` applies cleanly. PAR-4 owns its rebase and push. Shared `.git/par-work.lock` still governs edits/build/deploy in `/home/paperclip/projects/npv`.
+Pushes use `git push https://github.com/Temire/npv.git dev:dev` (managed HTTPS auth). The `github-npv` SSH remote fails in agent runs because the runtime sets `GIT_SSH_COMMAND=ssh -F /dev/null ...`; don't work around that. Shared `.git/par-work.lock` still governs edits/build/deploy in `/home/paperclip/projects/npv`.
 
 ## Continuation
 
-PAR-2 and PAR-3 have no remaining work. Next: PAR-4 (rebase `2e00f4f` on origin/dev, push, deploy), then PAR-1 remaining checks.
+PAR-2, PAR-3 and PAR-4 have no remaining work. Optional: an owner-run authenticated download of a real certificate PDF to check it visually against `CERTIFICATE UPDATE.png`. Next: PAR-1 remaining checks.
 
-Prior deployment inventory, fixes, rollback commands and remaining parent-task checks are preserved in [PAR-1 checkpoint](tasks/PAR-1-checkpoint-2026-12-10.md). PAR-1 still depends on PAR-2/3/4; its old closed-state note is historical.
+Prior deployment inventory, fixes, rollback commands and remaining parent-task checks are preserved in [PAR-1 checkpoint](tasks/PAR-1-checkpoint-2026-12-10.md). PAR-1 still depends on these child tasks; its old closed-state note is historical.
