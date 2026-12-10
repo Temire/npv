@@ -13,7 +13,7 @@
   --npv-deep: #103b2d;
   --npv-lilac: #eaf1e8;
   --npv-ink: #172923;
-  --npv-muted: #78857d;
+  --npv-muted: #5f6c64;
   --npv-line: #e6ebe5;
   --npv-paper: #f6f7f3;
 }
@@ -154,7 +154,7 @@ button, input, select, textarea { font: inherit; }
 @media(max-width:700px) { .npv-admin-stat-grid { grid-template-columns:1fr; }.npv-admin-quick-grid { grid-template-columns:1fr; }.npv-admin-main .npv-admin-stat { min-height:120px; }.npv-admin-quick-heading { align-items:flex-start; gap:10px; flex-direction:column; }.npv-admin-dashboard-footer { gap:10px; flex-direction:column; } }
 
 /* Explicit states prevent hover utility names from matching active links. */
-.npv-admin-sidebar li a.npv-nav-link { display:flex; align-items:center; width:100%; padding:12px; border-radius:8px; color:#718077; font-size:11px; font-weight:600; background:transparent; box-shadow:none; }
+.npv-admin-sidebar li a.npv-nav-link { display:flex; align-items:center; width:100%; padding:12px; border-radius:8px; color:#5f6c64; font-size:11px; font-weight:600; background:transparent; box-shadow:none; }
 .npv-admin-sidebar li a.npv-nav-link:hover { background:#eaf1e8; color:#174d3c; }
 .npv-admin-sidebar li a.npv-nav-link[aria-current="page"] { background:#eaf1e8; color:#174d3c; box-shadow:none; }
 .npv-admin-sidebar li a.npv-nav-link > div { gap:12px; color:inherit; }

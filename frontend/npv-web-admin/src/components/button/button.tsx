@@ -3,6 +3,16 @@ import { ButtonBox } from "./button.styles";
 import * as React from "react";
 import { CircularProgress } from "@mui/material";
 
+// Disabled look shared by every variant. The theme's action tokens are an AA pair
+// (PAR-3); the explicit colour beats MUI's default rgba(0,0,0,.26) label.
+const btnDisabled = {
+  "&.Mui-disabled": {
+    backgroundColor: (theme: Theme) => theme.palette.action.disabledBackground,
+    borderColor: (theme: Theme) => theme.palette.action.disabledBackground,
+    color: (theme: Theme) => theme.palette.action.disabled
+  }
+};
+
 export const NpvButton: React.FC<IButtonProps> = ({
   link,
   click,
@@ -22,10 +32,7 @@ export const NpvButton: React.FC<IButtonProps> = ({
       backgroundColor: (theme: Theme) => theme.palette.primary.light
     },
 
-    "&:disabled": {
-      backgroundColor: "#C4C4C4",
-      borderColor: "#C4C4C4"
-    }
+    ...btnDisabled
   };
 
   const btnOutline = {
@@ -48,10 +55,7 @@ export const NpvButton: React.FC<IButtonProps> = ({
           : (theme: Theme) => theme.palette.secondary.main
     },
 
-    "&:disabled": {
-      backgroundColor: "#C4C4C4",
-      borderColor: "transparent"
-    }
+    ...btnDisabled
   };
 
   const btnSecondary = {
@@ -65,9 +69,7 @@ export const NpvButton: React.FC<IButtonProps> = ({
       backgroundColor: (theme: Theme) => theme.palette.secondary.light
     },
 
-    "&:disabled": {
-      backgroundColor: "#C4C4C4"
-    }
+    ...btnDisabled
   };
 
   return (
@@ -94,7 +96,7 @@ export const NpvButton: React.FC<IButtonProps> = ({
             sx={{
               width: "21px !important",
               height: "21px !important",
-              color: isDisabled ? "rgba(0, 0, 0, 0.26)" : "#ffffff"
+              color: (theme: Theme) => (isDisabled ? theme.palette.action.disabled : "#ffffff")
             }}
             className="ms-2"
           />

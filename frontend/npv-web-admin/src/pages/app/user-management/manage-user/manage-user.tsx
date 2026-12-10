@@ -249,13 +249,13 @@ export const ManageUser: React.FC = () => {
             {user?.active ? (
               <Button
                 onClick={() => setIsModalOpen(true)}
-                className="!bg-[#f8eae6] !text-[#b7654d] !px-4 !py-2 !rounded-lg !font-semibold !normal-case">
+                className="!bg-[#f8eae6] !text-npv_danger !px-4 !py-2 !rounded-lg !font-semibold !normal-case">
                 Deactivate User
               </Button>
             ) : (
               <Button
                 onClick={() => setIsModalOpen(true)}
-                className="!bg-[#eaf4ec] !text-[#398057] !px-4 !py-2 !rounded-lg !font-semibold !normal-case">
+                className="!bg-[#eaf4ec] !text-npv_success !px-4 !py-2 !rounded-lg !font-semibold !normal-case">
                 Activate User
               </Button>
             )}

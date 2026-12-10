@@ -6,7 +6,10 @@ export default {
       colors: {
         npv_purple: "#720b73",
         npv_black: "#20202b",
-        npv_grey: "#777584"
+        npv_grey: "#6b6977",
+        // AA disabled pair (PAR-3): 5.04:1
+        npv_disabled: "#e9e6ed",
+        npv_disabled_text: "#625f6c"
       },
       fontFamily: {
         poppins: ["DM Sans", "sans-serif"],

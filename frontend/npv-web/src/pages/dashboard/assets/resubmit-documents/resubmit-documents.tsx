@@ -620,7 +620,7 @@ const ResubmitDocuments = () => {
                                         Side data #{index + 1}
                                       </p>
                                       <IconButton
-                                        className="!text-red-700 disabled:!text-gray-300 !w-fit !text-[18px]"
+                                        className="!text-red-700 disabled:!text-npv_disabled_text !w-fit !text-[18px]"
                                         onClick={() => remove(index)}
                                         disabled={values?.sideData.length <= 3}>
                                         <FaCircleXmark />

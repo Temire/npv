@@ -73,7 +73,7 @@ export const AssetCard = ({
 
       <div className="p-4 pt-0 mt-auto">
         <Button
-          className="!bg-npv_purple !text-white !w-full !py-2 !rounded hover:!bg-app_green/80! !transition-colors !duration-300 !normal-case !font-semibold disabled:!bg-gray-300 disabled:!text-gray-500"
+          className="!bg-npv_purple !text-white !w-full !py-2 !rounded hover:!bg-app_green/80! !transition-colors !duration-300 !normal-case !font-semibold disabled:!bg-npv_disabled disabled:!text-npv_disabled_text"
           onClick={() => setOpenSubscriptionModal(true)}
           disabled={!asset.hasCertificateOfOccupancy}
         >
