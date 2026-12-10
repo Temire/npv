@@ -8,7 +8,7 @@ identifiers belong to the previous instance). Current state only; history is in
 
 ## Repository and revision
 
-* Branch `dev`, source HEAD **3573ad7** (web release auto-reload; on top of 42ca800) + memory
+* Branch `dev`, source HEAD **f12682d** (dropdown search; on top of 3573ad7) + memory
   commits. Pushed to origin/dev at the end of each run (SOP).
 * SOP: all NPV work on `dev`, always pushed to `origin/dev` (PROJECT.md Constraints).
 * Agents push themselves over HTTPS with the run's injected GitHub credential (the `github-npv`
@@ -46,7 +46,7 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
 ## Deployed (re-verified 2026-12-10 02:10Z)
 
 * Images: `npv/npv-authorization-server:42ca800`, `npv/npv-document-service:42ca800` (deployed
-  2026-12-10 05:48Z, 0 restarts, no ERROR); `npv/npv-web:3573ad7` and `npv/npv-web-admin:3573ad7` (2026-12-10 ~05:58Z); `npv/<svc>:1144238` for
+  2026-12-10 05:48Z, 0 restarts, no ERROR); `npv/npv-web:f12682d` and `npv/npv-web-admin:f12682d` (2026-12-10 ~07:35Z); `npv/<svc>:1144238` for
   management, user (deployed ~23:10Z 12-09); `npv-search-service:e6f1d49`; all others `:45d877f`
   (api-gateway, cdn, file, notification). Each matches its module source at 1144238.
 * 11 containers in compose project `npv-app`, all running, 0 restarts; infra (mysql, ES,
@@ -131,6 +131,7 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
 
 * 42ca800: `NPV_RELEASE=1144238 deployment/application/deploy.sh --no-deps npv-authorization-server npv-document-service`.
 
+* f12682d web: `NPV_RELEASE=3573ad7 … --no-deps npv-web npv-web-admin`.
 * 3573ad7 web: `NPV_RELEASE=77900a3 … --no-deps npv-web` and `NPV_RELEASE=45d877f … --no-deps npv-web-admin`.
 * KYC forms: `NPV_RELEASE=1144238 deployment/application/deploy.sh --no-deps npv-web`.
 * 1144238 release: `NPV_RELEASE=45d877f deployment/application/deploy.sh --no-deps <svc>` for
@@ -143,20 +144,22 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
 * App stop: `docker compose -p npv-app -f deployment/application/docker-compose.yml stop`
   (no volumes; data on bind mounts under `/opt/npv/data`).
 
-## Uncommitted work found 2026-12-10 ~07:10Z (not mine to attribute)
+## f12682d: type-to-search in dropdowns (operator report 06:55Z)
 
-* `frontend/npv-web{,-admin}/src/components/inputs/pySelect/npvSelect.tsx` modified 06:57Z
-  (after the 05:55Z checkpoint): searchable `NpvSelect` (search box when > 5 options,
-  `ReactNode` labels). No task/comment records who asked for it. Left untouched: not
-  committed, not built, not deployed; no tsc/eslint run (host has no node_modules; builds
-  are containerised). Live images are unaffected (still 3573ad7 web/admin).
-* Live re-check 07:10Z: 11 `npv-app` containers up; npv/npv-admin 200, npv-api 404 on `/`
-  (expected), valid TLS; login `{}` → 400; CORS preflight from npv → 200; Paperclip 200.
-* This run had no GitHub credential, so this memory commit is local only, not pushed.
+* Owner asked (KYC retest answer 06:55Z) for usable search in all dropdowns. Shared
+  `NpvSelect` (both apps, 25 call sites) now pins a search box atop the menu when a list has
+  > 5 options; typed keys stay in the box (menu jump-to-letter suppressed), arrows/Escape pass
+  through; the selected label renders from the full list. Props/onChange shape unchanged.
+  Native `<select>`s (data portal, admin list filter) keep the browser's own type-ahead.
+* Verified: tsc 0 errors and vite build both apps (node:20 container); no eslint findings in
+  the file (pre-existing warnings elsewhere: web 5, admin 3, under the lint limit of 10).
+  `npv/npv-web:f12682d`, `npv/npv-web-admin:f12682d` live ~07:35Z; both 200; bundles contain
+  the search box and only `https://npv-api.pario.ng/api/v1/`. Paperclip 200. Not browser-tested.
+* The 07:10Z note from a parallel run calling this edit unattributed is superseded.
 
 ## Next action
 
-0. Owner: confirm whether the npvSelect change is wanted; if so, build+deploy web/admin.
+0. Operator: confirm dropdown search (f12682d) on country/state/city and dial code.
 1. Operator browser pass after one hard reload (Ctrl+Shift+R): KYC identity → address
    (standalone forms, 77900a3/3573ad7) and the
    1144238 flows (open item 1).
