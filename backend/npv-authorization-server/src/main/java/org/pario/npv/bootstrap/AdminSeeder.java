@@ -7,13 +7,20 @@ import org.pario.npv.model.User;
 import org.pario.npv.repo.RoleRepository;
 import org.pario.npv.repo.UserRepository;
 import org.springframework.context.ApplicationListener;
+import org.springframework.context.annotation.Profile;
 import org.springframework.context.event.ContextRefreshedEvent;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import java.util.Optional;
 
+/**
+ * Seeds the well-known local super admin (public password). Local profile only, paired with
+ * user-service {@code LocalSuperAdminSeeder}; production admins come from
+ * deployment/application/operator/bootstrap-super-admin.py.
+ */
 @Component
+@Profile("local")
 public class AdminSeeder implements ApplicationListener<ContextRefreshedEvent> {
     private final RoleRepository roleRepository;
     private final UserRepository userRepository;

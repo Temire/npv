@@ -64,6 +64,21 @@ public class ApiAdvice {
         return ResponseEntity.status(status).body(new Response(String.valueOf(status.value()), message, errorList));
     }
 
+    /**
+     * Unknown paths and wrong methods are client errors (404/405); the Throwable fallback
+     * reported them as 500.
+     */
+    @ExceptionHandler({org.springframework.web.servlet.resource.NoResourceFoundException.class,
+            org.springframework.web.HttpRequestMethodNotSupportedException.class})
+    public ResponseEntity<Response> handleFrameworkErrorResponse(Exception e) {
+        HttpStatus status = HttpStatus.valueOf(
+                ((org.springframework.web.ErrorResponse) e).getStatusCode().value());
+        String message = status.getReasonPhrase();
+        List<Error> errorList = new ArrayList<>();
+        errorList.add(new Error("Reason", message));
+        return ResponseEntity.status(status).body(new Response(String.valueOf(status.value()), message, errorList));
+    }
+
     @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
     public ResponseEntity<Response> handleResponseStatusException(
             org.springframework.web.server.ResponseStatusException e) {
