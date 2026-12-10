@@ -8,8 +8,8 @@ identifiers belong to the previous instance). Current state only; history is in
 
 ## Repository and revision
 
-* Branch `dev`, source HEAD **42ca800** (AdminSeeder local-only, document 404) + this memory
-  commit. origin/dev was a08c5b9 at 05:40Z; 42ca800 push status: see "Next action".
+* Branch `dev`, source HEAD **3573ad7** (web release auto-reload; on top of 42ca800) + memory
+  commits. Pushed to origin/dev at the end of each run (SOP).
 * SOP: all NPV work on `dev`, always pushed to `origin/dev` (PROJECT.md Constraints).
 * Agents push themselves over HTTPS with the run's injected GitHub credential (the `github-npv`
   SSH alias does not resolve on this host): `git push https://github.com/Temire/npv.git dev:dev`,
@@ -46,9 +46,9 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
 ## Deployed (re-verified 2026-12-10 02:10Z)
 
 * Images: `npv/npv-authorization-server:42ca800`, `npv/npv-document-service:42ca800` (deployed
-  2026-12-10 05:48Z, 0 restarts, no ERROR); `npv/npv-web:77900a3` (~02:55Z); `npv/<svc>:1144238` for
+  2026-12-10 05:48Z, 0 restarts, no ERROR); `npv/npv-web:3573ad7` and `npv/npv-web-admin:3573ad7` (2026-12-10 ~05:58Z); `npv/<svc>:1144238` for
   management, user (deployed ~23:10Z 12-09); `npv-search-service:e6f1d49`; all others `:45d877f`
-  (api-gateway, cdn, file, notification, npv-web-admin). Each matches its module source at 1144238.
+  (api-gateway, cdn, file, notification). Each matches its module source at 1144238.
 * 11 containers in compose project `npv-app`, all running, 0 restarts; infra (mysql, ES,
   openbao) healthy.
 * Public: npv / npv-admin / npv-api.pario.ng have valid Let's Encrypt certs (expire
@@ -101,6 +101,20 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
   account locked. Run on live DB by the operator at 21:48Z: all `ok`.
 * Follow-up (not done, needs auth-server rebuild): add `@Profile("local")` to `AdminSeeder`.
 
+## 3573ad7: open tabs reload onto a new release (KYC retest 05:45Z)
+
+* Operator retest still showed the old tabbed KYC forms ("1 Identity details" stepper, then
+  the MUI "Personal details/Address details" stepper) although 77900a3 was live. Cause: the
+  browser kept running the pre-deploy bundle. The npv-web container log shows that browser
+  fetched no page or JS after the 02:26Z deploy (only manifest/icon); SPA navigation never
+  refetches index.html. Server headers were already correct (index no-cache, assets immutable).
+* Fix: `src/utils/release-refresh.tsx` (both apps, mounted in main.tsx) compares the hashed
+  entry script with a fresh `/index.html` (no-store) on focus/visibility, on navigation and
+  every 5 min; once different, reloads on the next navigation (never mid-form). Off under
+  Vite dev. Verified: tsc+vite build, eslint 0 warnings, live bundles contain the check and
+  no old stepper strings. Not verified in a browser. Tabs opened before 3573ad7 still need
+  one manual reload, since they don't have the check yet.
+
 ## Not verified / open
 
 1. Authenticated journeys after 1144238 (customer sign-up/OTP/KYC/login, admin login, admin
@@ -117,6 +131,7 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
 
 * 42ca800: `NPV_RELEASE=1144238 deployment/application/deploy.sh --no-deps npv-authorization-server npv-document-service`.
 
+* 3573ad7 web: `NPV_RELEASE=77900a3 … --no-deps npv-web` and `NPV_RELEASE=45d877f … --no-deps npv-web-admin`.
 * KYC forms: `NPV_RELEASE=1144238 deployment/application/deploy.sh --no-deps npv-web`.
 * 1144238 release: `NPV_RELEASE=45d877f deployment/application/deploy.sh --no-deps <svc>` for
   npv-authorization-server, npv-document-service, npv-management-service, and
@@ -130,7 +145,8 @@ Run order, endpoint matrix, rollback: `deployment/application/README.md`.
 
 ## Next action
 
-1. Operator browser pass: KYC identity → address (standalone forms, 77900a3) and the
+1. Operator browser pass after one hard reload (Ctrl+Shift+R): KYC identity → address
+   (standalone forms, 77900a3/3573ad7) and the
    1144238 flows (open item 1).
 2. Push every change to origin/dev at the end of each task (SOP).
 3. Follow-up: drop `cascade = REMOVE` on auth `User.role`.
